@@ -39,6 +39,21 @@ const TABS = [
   { key: 'report', label: 'Report' },
 ]
 
+function getModelCvScore(model) {
+  if (!model) return null
+  if (typeof model.selection_score === 'number' && Number.isFinite(model.selection_score)) {
+    return model.selection_score
+  }
+  if (typeof model.cv_score === 'number' && Number.isFinite(model.cv_score)) {
+    return model.cv_score
+  }
+  if (Array.isArray(model.cv_scores)) {
+    const nums = model.cv_scores.filter((v) => typeof v === 'number' && Number.isFinite(v))
+    if (nums.length) return nums.reduce((a, b) => a + b, 0) / nums.length
+  }
+  return null
+}
+
 function realMetrics(metrics, problemType) {
   if (!metrics) return []
   const keys = DISPLAY_METRICS[problemType] || DISPLAY_METRICS.classification
@@ -260,10 +275,21 @@ export default function Experiment() {
   const completedModels = models.filter((m) => m.status === 'COMPLETED')
   const problemType = results?.problem_type || exp?.problem_type || 'classification'
   const bestRow = models.find((m) => m.is_best) || results?.best_model || null
+  const isEnsembleWinner = Boolean(results?.is_ensemble_winner || results?.fusion?.is_ensemble_winner)
+  const winnerDisplayName =
+    results?.best_model_name ||
+    exp?.best_model_name ||
+    bestRow?.display_name ||
+    '—'
+
   const primaryKey = bestRow?.holdout_primary_key || results?.primary_metric || exp?.primary_metric || ''
   const primaryLabel = METRIC_LABELS[primaryKey] || primaryKey.replaceAll('_', ' ') || 'Score'
-  const bestHoldoutScore = bestRow?.holdout_primary ?? results?.best_score ?? null
-  const bestCvScore = bestRow?.cv_score ?? null
+  const bestHoldoutScore = bestRow?.holdout_primary ?? results?.best_score ?? exp?.best_score ?? null
+  const bestCvScore =
+    getModelCvScore(bestRow) ??
+    (typeof results?.selection?.selected_model_cv_score === 'number'
+      ? results.selection.selected_model_cv_score
+      : null)
 
   const highestHoldout = completedModels.reduce((acc, m) => {
     if (typeof m.holdout_primary !== 'number') return acc
@@ -281,6 +307,7 @@ export default function Experiment() {
     score: m.holdout_primary ?? null,
     metric_key: m.holdout_primary_key,
     model_name: m.model_name,
+    is_best: Boolean(m.is_best),
   }))
 
   const expl = explainability || {}
@@ -288,6 +315,10 @@ export default function Experiment() {
   const cmLabels = bestRow?.optimized_metrics?.class_distribution
     ? Object.keys(bestRow.optimized_metrics.class_distribution)
     : []
+
+  const prepSummary = results?.preprocessing_summary || {}
+  const hasTextColumns = (prepSummary.text_columns?.length || 0) > 0 || (profile?.column_type_summary?.text || 0) > 0
+  const droppedCols = prepSummary.dropped_columns || []
 
   const isCompleted = exp?.status === 'completed'
   const isFailed = exp?.status === 'failed'
@@ -316,7 +347,6 @@ export default function Experiment() {
         </button>
       </div>
 
-      {/* While queued, training, failed, or not started: show only a simple card */}
       {isActiveRun && (
         <TrainingProgressPanel
           payload={progress || { experiment_status: exp?.status, progress: null, queue: {} }}
@@ -350,6 +380,7 @@ export default function Experiment() {
               {llmAnalysis && (
                 <div className="adv-subsection">
                   <h4>AI plan</h4>
+                  <p className="muted-copy">Provider: {llmAnalysis.provider_used || 'not reported'}</p>
                   <p>{llmAnalysis.reasoning || 'Analysis ready.'}</p>
                 </div>
               )}
@@ -358,7 +389,6 @@ export default function Experiment() {
         </div>
       )}
 
-      {/* Completed: clean 3 tabs */}
       {isCompleted && (
         <>
           <div className="exp-tabs" role="tablist" aria-label="Experiment sections">
@@ -380,8 +410,8 @@ export default function Experiment() {
             <div className="exp-tab-panel">
               <div className="exp-hero-stats">
                 <div className="exp-stat-card">
-                  <span className="exp-stat-label">Best model</span>
-                  <strong className="exp-stat-value">{bestRow?.display_name || results?.best_model_name || '—'}</strong>
+                  <span className="exp-stat-label">{isEnsembleWinner ? 'Best model (ensemble)' : 'Best model'}</span>
+                  <strong className="exp-stat-value">{winnerDisplayName}</strong>
                 </div>
                 <div className="exp-stat-card">
                   <span className="exp-stat-label">Test {primaryLabel}</span>
@@ -389,17 +419,17 @@ export default function Experiment() {
                     {typeof bestHoldoutScore === 'number' ? bestHoldoutScore.toFixed(4) : '—'}
                   </strong>
                 </div>
-                {typeof bestCvScore === 'number' && (
-                  <div className="exp-stat-card">
-                    <span className="exp-stat-label">CV {primaryLabel}</span>
-                    <strong className="exp-stat-value">{bestCvScore.toFixed(4)}</strong>
-                  </div>
-                )}
+                <div className="exp-stat-card">
+                  <span className="exp-stat-label">CV {primaryLabel}</span>
+                  <strong className="exp-stat-value">
+                    {typeof bestCvScore === 'number' ? bestCvScore.toFixed(4) : '—'}
+                  </strong>
+                </div>
               </div>
 
               {cvDiffersFromTest && (
                 <p className="exp-cv-note">
-                  Winner was chosen by cross-validation ({bestRow.display_name} CV {bestCvScore?.toFixed(4)}).
+                  Winner was chosen by cross-validation ({winnerDisplayName} CV {bestCvScore != null ? bestCvScore.toFixed(4) : '—'}).
                   {' '}{highestHoldout.display_name} scored higher on the test split ({highestHoldout.holdout_primary?.toFixed(4)}).
                 </p>
               )}
@@ -408,7 +438,7 @@ export default function Experiment() {
                 <section className="exp-section">
                   <h2>Model comparison</h2>
                   <div className="chart-container">
-                    <ModelComparison models={comparisonData} metric={primaryLabel} />
+                    <ModelComparison models={comparisonData} metric={primaryLabel} winnerName={winnerDisplayName} />
                   </div>
                 </section>
               )}
@@ -422,6 +452,7 @@ export default function Experiment() {
                 </section>
               )}
 
+              {/* Advanced details: ONLY All model scores and Confusion matrix */}
               <details className="advanced-details">
                 <summary>Advanced details</summary>
                 <div className="advanced-details-body">
@@ -434,24 +465,28 @@ export default function Experiment() {
                             <tr>
                               <th>Model</th>
                               <th>CV {primaryLabel}</th>
-                              <th>Test metrics</th>
-                              <th>Status</th>
+                              <th>Test {primaryLabel}</th>
+                              <th>Other test metrics</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {models.map((m) => (
-                              <tr key={m.model_name}>
-                                <td>{m.display_name}{m.is_best ? ' (winner)' : ''}</td>
-                                <td>{typeof m.cv_score === 'number' ? m.cv_score.toFixed(4) : '—'}</td>
-                                <td>
-                                  {realMetrics(m.optimized_metrics, problemType)
-                                    .slice(0, 4)
-                                    .map((item) => `${item.label}: ${item.value.toFixed(3)}`)
-                                    .join(' · ') || '—'}
-                                </td>
-                                <td>{m.status === 'FAILED' ? (m.error || 'Failed') : 'Done'}</td>
-                              </tr>
-                            ))}
+                            {models.map((m) => {
+                              const mCv = getModelCvScore(m)
+                              return (
+                                <tr key={m.model_name}>
+                                  <td>{m.display_name}{m.is_best ? ' (Winner)' : ''}</td>
+                                  <td>{typeof mCv === 'number' ? mCv.toFixed(4) : '—'}</td>
+                                  <td>{typeof m.holdout_primary === 'number' ? m.holdout_primary.toFixed(4) : '—'}</td>
+                                  <td>
+                                    {realMetrics(m.optimized_metrics, problemType)
+                                      .filter((item) => item.key !== primaryKey)
+                                      .slice(0, 3)
+                                      .map((item) => `${item.label}: ${item.value.toFixed(3)}`)
+                                      .join(' · ') || '—'}
+                                  </td>
+                                </tr>
+                              )
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -461,49 +496,8 @@ export default function Experiment() {
                   {cm.length > 0 && (
                     <div className="adv-subsection">
                       <h4>Confusion matrix</h4>
-                      <div className="chart-container">
-                        <ConfusionMatrix matrix={cm} labels={cmLabels} />
-                      </div>
+                      <ConfusionMatrix matrix={cm} labels={cmLabels} />
                     </div>
-                  )}
-
-                  {profile && (
-                    <div className="adv-subsection">
-                      <h4>Dataset &amp; preprocessing</h4>
-                      <p>
-                        {profile.rows} rows · {profile.columns} columns · {profile.total_missing_percentage}% missing · {profile.duplicate_percentage}% duplicates.
-                      </p>
-                      <p>
-                        Numerical columns use median fill; categorical columns use mode fill and one-hot encoding; text uses TF-IDF.
-                      </p>
-                    </div>
-                  )}
-
-                  {llmAnalysis?.reasoning && (
-                    <div className="adv-subsection">
-                      <h4>AI analysis</h4>
-                      <p className="muted-copy">Provider: {llmAnalysis.provider_used || 'not reported'}</p>
-                      <p>{llmAnalysis.reasoning}</p>
-                    </div>
-                  )}
-
-                  {results && (
-                    <>
-                      <BenchmarkEvaluationSection results={results} />
-                      <PipelinePlanSection
-                        planProvenance={results.pipeline_plan_provenance}
-                        fallbackPlan={results.research_evaluation?.pipeline_plan}
-                        exp={exp}
-                      />
-                      <MultiSeedBenchmarkSection />
-                      <ModelFusionSection
-                        ensembleCandidates={results.ensemble_candidates}
-                        models={models}
-                        bestModelName={results.best_model_name}
-                        primaryMetric={results.primary_metric}
-                      />
-                      <OptunaTrials models={models} />
-                    </>
                   )}
                 </div>
               </details>
@@ -615,14 +609,61 @@ export default function Experiment() {
               <section className="exp-section">
                 <h2>Summary</h2>
                 <div className="adv-kv-grid">
-                  <div><span>Best model</span><strong>{bestRow?.display_name || results?.best_model_name || '—'}</strong></div>
-                  <div><span>Score</span><strong>{typeof bestHoldoutScore === 'number' ? bestHoldoutScore.toFixed(4) : '—'}</strong></div>
-                  <div><span>Metric</span><strong>{primaryLabel}</strong></div>
+                  <div><span>Winner</span><strong>{winnerDisplayName}</strong></div>
+                  <div><span>Test {primaryLabel}</span><strong>{typeof bestHoldoutScore === 'number' ? bestHoldoutScore.toFixed(4) : '—'}</strong></div>
+                  <div><span>CV {primaryLabel}</span><strong>{typeof bestCvScore === 'number' ? bestCvScore.toFixed(4) : '—'}</strong></div>
                   <div><span>Type</span><strong>{problemType}</strong></div>
                   <div><span>Models trained</span><strong>{completedModels.length}</strong></div>
                   <div><span>Top features</span><strong>{expl.top_features?.slice(0, 4).join(', ') || '—'}</strong></div>
                 </div>
               </section>
+
+              {(profile || llmAnalysis) && (
+                <section className="exp-section">
+                  <h2>Dataset, preprocessing &amp; AI plan</h2>
+                  {profile && (
+                    <div className="adv-subsection">
+                      <p>
+                        {profile.rows} rows · {profile.columns} columns · {profile.total_missing_percentage}% missing · {profile.duplicate_percentage}% duplicates.
+                      </p>
+                      <p>
+                        Numerical columns use median fill; categorical columns use mode fill and one-hot encoding
+                        {hasTextColumns ? '; text columns use TF-IDF.' : '.'}
+                      </p>
+                      {droppedCols.length > 0 && (
+                        <p className="muted-copy">Excluded columns: {droppedCols.join(', ')}.</p>
+                      )}
+                    </div>
+                  )}
+                  {llmAnalysis?.reasoning && (
+                    <div className="adv-subsection">
+                      <h4>AI plan</h4>
+                      <p className="muted-copy">Provider: {llmAnalysis.provider_used || 'not reported'}</p>
+                      <p>{llmAnalysis.reasoning}</p>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {results && (
+                <section className="exp-section">
+                  <h2>Technical details</h2>
+                  <BenchmarkEvaluationSection results={results} />
+                  <PipelinePlanSection
+                    planProvenance={results.pipeline_plan_provenance}
+                    fallbackPlan={results.research_evaluation?.pipeline_plan}
+                    exp={exp}
+                  />
+                  <MultiSeedBenchmarkSection />
+                  <ModelFusionSection
+                    ensembleCandidates={results.ensemble_candidates}
+                    models={models}
+                    bestModelName={results.best_model_name}
+                    primaryMetric={results.primary_metric}
+                  />
+                  <OptunaTrials models={models} />
+                </section>
+              )}
             </div>
           )}
         </>

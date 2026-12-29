@@ -1,5 +1,6 @@
 """Dataset profiling service - analyzes dataset structure and quality."""
 import logging
+import re
 from typing import Any, Optional
 import pandas as pd
 import numpy as np
@@ -161,13 +162,28 @@ class DatasetProfiler:
         if pd.api.types.is_datetime64_any_dtype(series):
             return "datetime"
 
-        # ID-like
+        # ID-like (catches id, *_id, id_*, camelCase *Id/*ID like CustomerID/PassengerId,
+        # and concatenated IDs like customerid without flagging words like valid/paid/liquid)
         if unique_count > 0 and n_rows > 0:
             unique_ratio = unique_count / n_rows
-            id_patterns = ["_id", "id_", "index", "key", "uuid", "guid"]
-            if (name_lower == "id" or any(p in name_lower for p in id_patterns)) and unique_ratio > 0.9:
-                return "id_like"
-            if name_lower in ("id", "index", "row", "rowid", "row_id") and unique_ratio > 0.95:
+            id_exact = {"id", "index", "row", "rowid", "row_id", "uuid", "guid", "pk", "key"}
+            id_sub = ("_id", "id_", "-id", "id-", "uuid", "guid")
+            id_word_suffix = re.compile(
+                r"(?:customer|user|client|order|product|item|employee|emp|student|patient|"
+                r"member|account|acct|transaction|txn|record|sample|row|ticket|case|session|"
+                r"device|person|subject|entity|vendor|supplier|invoice|payment|claim|lead|"
+                r"contact|app|doc|file|msg|message|post|comment|visitor|buyer|seller|driver|"
+                r"rider|booking|shipment|parcel|sensor|serial|ref|reference|passenger|cust|"
+                r"code|number|no|num)id$"
+            )
+            is_camel_id = bool(re.search(r"[a-z0-9](?:ID|Id)$", str(name)))
+            is_id_name = (
+                name_lower in id_exact
+                or any(p in name_lower for p in id_sub)
+                or is_camel_id
+                or bool(id_word_suffix.search(name_lower))
+            )
+            if is_id_name and unique_ratio > 0.9:
                 return "id_like"
 
         # Numerical

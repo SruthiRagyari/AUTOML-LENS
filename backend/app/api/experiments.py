@@ -1605,9 +1605,16 @@ def _enrich_models(models: list[dict], exp: Experiment) -> list[dict]:
     for raw in models:
         model = dict(raw)
         cand = cv_by_model.get(model.get("model_name")) or {}
-        model["selection_score"] = cand.get("cv_score")
+        cv_score = cand.get("cv_score")
+        cv_scores_list = model.get("cv_scores") if isinstance(model.get("cv_scores"), list) else []
+        if cv_score is None and cv_scores_list:
+            numeric_folds = [float(v) for v in cv_scores_list if isinstance(v, (int, float))]
+            if numeric_folds:
+                cv_score = sum(numeric_folds) / len(numeric_folds)
+        model["selection_score"] = cv_score
+        model["cv_score"] = cv_score
         model["selection_cv_std"] = cand.get("cv_fold_std")
-        model["selection_cv_folds"] = cand.get("cv_fold_count")
+        model["selection_cv_folds"] = cand.get("cv_fold_count") or (len(cv_scores_list) if cv_scores_list else None)
 
         holdout = model.get("optimized_metrics") or model.get("baseline_metrics")
         value, key = _best_score_and_metric(exp, holdout)

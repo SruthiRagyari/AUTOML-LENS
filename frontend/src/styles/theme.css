@@ -617,3 +617,21 @@ body {
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
+
+html, body, #root, .main-content, .page, .exp-page, .exp-section, .exp-tab-panel {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.confusion-matrix-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.js-plotly-plot,
+.plot-container {
+  max-width: 100% !important;
+}
