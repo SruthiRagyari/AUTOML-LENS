@@ -49,6 +49,33 @@ class Settings(BaseSettings):
     CHAT_DAILY_CAP: int = 500
     PREDICT_RATE_LIMIT_PER_MINUTE: int = 30
 
+    # Sessions & auth
+    SESSION_COOKIE_NAME: str = "automl_session"
+    CSRF_COOKIE_NAME: str = "automl_csrf"
+    SESSION_EXPIRE_DAYS: int = 14
+    LOGIN_MAX_ATTEMPTS: int = 10
+    LOGIN_WINDOW_MINUTES: int = 15
+    PUBLIC_BASE_URL: str = "http://127.0.0.1:5173"
+
+    # Per-user default quotas
+    USER_STORAGE_QUOTA_MB: int = 250
+    USER_DAILY_TRAIN_LIMIT: int = 20
+    USER_DAILY_CHAT_LIMIT: int = 100
+    USER_DAILY_PREDICT_LIMIT: int = 500
+    MAX_ACTIVE_JOBS_GLOBAL: int = 1
+
+    # Optional initial admin bootstrap (env only - never commit secrets)
+    INITIAL_ADMIN_EMAIL: str = ""
+    INITIAL_ADMIN_PASSWORD: str = ""
+
+    # SMTP email settings (required for real verification & password reset emails)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_USE_TLS: bool = True
+
     # LLM
     LLM_PROVIDER: str = "fallback"
     GEMINI_API_KEY: str = ""

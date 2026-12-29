@@ -195,6 +195,8 @@ MAX_CHAT_HISTORY_TOTAL_CHARS = 32000
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=MAX_CHAT_MESSAGE_CHARS)
+    conversation_id: Optional[int] = None
+    regenerate: bool = False
     experiment_id: Optional[int] = None
     context_mode: Optional[str] = "general"  # "general" | "project"
     history: Optional[list[dict]] = Field(default=None, max_length=MAX_CHAT_HISTORY_ITEMS)

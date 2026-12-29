@@ -18,7 +18,14 @@ from sklearn.model_selection import train_test_split
 
 from app.core.config import settings
 from app.core.database import get_db, Dataset, Experiment, TrainingRun, Prediction
-from app.core.security import require_admin
+from app.core.auth import (
+    check_and_increment_usage,
+    check_storage_quota,
+    require_user,
+)
+from app.core.database import ModelArtifact, Report, TrainingJob, User
+from app.core.job_queue import enqueue_job, job_to_dict, set_job_runner
+from app.core.storage import delete_experiment_artifacts, delete_file_safe
 from app.services.profiler import DatasetProfiler
 from app.services.preprocessor import PreprocessingEngine
 from app.services.feature_engineer import FeatureEngineer
@@ -323,15 +330,16 @@ def _exp_to_progress_response(exp: Experiment, live: Optional[TrainingProgress])
 @router.post("")
 async def create_experiment(
     req: ExperimentCreateRequest,
+    user: User = Depends(require_user),
     db: Session = Depends(get_db),
-    _: None = Depends(require_admin),
 ):
-    """Create a new experiment."""
-    ds = db.query(Dataset).filter(Dataset.id == req.dataset_id).first()
+    """Create a new experiment owned by the signed-in user."""
+    ds = db.query(Dataset).filter(Dataset.id == req.dataset_id, Dataset.owner_id == user.id).first()
     if not ds:
         raise HTTPException(404, "Dataset not found")
 
     exp = Experiment(
+        owner_id=user.id,
         dataset_id=req.dataset_id,
         name=req.name or f"Experiment on {ds.original_filename}",
         target_column=req.target_column,
@@ -350,10 +358,31 @@ async def create_experiment(
     return _exp_to_dict(exp)
 
 
+@router.get("/jobs/mine")
+async def list_my_jobs(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """List recent background training jobs for the signed-in user."""
+    jobs = (
+        db.query(TrainingJob)
+        .filter(TrainingJob.owner_id == user.id)
+        .order_by(TrainingJob.id.desc())
+        .limit(50)
+        .all()
+    )
+    return {"jobs": [job_to_dict(j) for j in jobs]}
+
+
 @router.get("")
-async def list_experiments(db: Session = Depends(get_db)):
-    """List all experiments."""
-    exps = db.query(Experiment).order_by(Experiment.created_at.desc()).all()
+async def list_experiments(
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """List only the signed-in user's experiments."""
+    exps = (
+        db.query(Experiment)
+        .filter(Experiment.owner_id == user.id)
+        .order_by(Experiment.created_at.desc())
+        .all()
+    )
     return {
         "experiments": [_exp_to_dict(e) for e in exps],
         "total": len(exps),
@@ -433,9 +462,13 @@ async def get_models_catalog():
 
 
 @router.get("/{exp_id}")
-async def get_experiment(exp_id: int, db: Session = Depends(get_db)):
-    """Get experiment details."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_experiment(
+    exp_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Get experiment details owned by the signed-in user."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
     return _exp_to_dict(exp)
@@ -444,17 +477,19 @@ async def get_experiment(exp_id: int, db: Session = Depends(get_db)):
 @router.delete("/{exp_id}")
 async def delete_experiment(
     exp_id: int,
+    user: User = Depends(require_user),
     db: Session = Depends(get_db),
-    _: None = Depends(require_admin),
 ):
-    """Delete an experiment and its associated runs/predictions."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    """Delete an experiment owned by the signed-in user and its artifacts."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
-    # Delete dependent predictions and training runs
     db.query(Prediction).filter(Prediction.experiment_id == exp_id).delete()
     db.query(TrainingRun).filter(TrainingRun.experiment_id == exp_id).delete()
+    db.query(ModelArtifact).filter(ModelArtifact.experiment_id == exp_id).delete()
+    db.query(Report).filter(Report.experiment_id == exp_id).delete()
+    db.query(TrainingJob).filter(TrainingJob.experiment_id == exp_id).delete()
 
     # Clean up cached bundle and persisted artifact files if present
     if exp_id in _experiment_cache:
@@ -490,10 +525,10 @@ _ANALYSIS_FROZEN_STATUSES = ("training", "completed")
 async def analyze_experiment(
     exp_id: int,
     force: bool = False,
+    user: User = Depends(require_user),
     db: Session = Depends(get_db),
-    _: None = Depends(require_admin),
 ):
-    """Run LLM analysis on the dataset.
+    """Run LLM analysis on the user's dataset.
 
     Idempotent for a run that already has a stored analysis and is training or
     completed: the stored payload is returned unchanged. Re-running the analysis
@@ -501,7 +536,7 @@ async def analyze_experiment(
     results from the UI - and the page re-ran it on every load. Pass
     ``?force=true`` for a deliberate re-run.
     """
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
@@ -602,15 +637,90 @@ async def analyze_experiment(
     return analysis
 
 
+@router.get("/{exp_id}/job")
+async def get_experiment_job(
+    exp_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    job = (
+        db.query(TrainingJob)
+        .filter(TrainingJob.experiment_id == exp_id, TrainingJob.owner_id == user.id)
+        .order_by(TrainingJob.id.desc())
+        .first()
+    )
+    return {"experiment_id": exp_id, "experiment_status": exp.status, "job": job_to_dict(job)}
+
+
+def _run_training_job_sync(exp_id: int, fast_demo: bool, seed: Optional[int]) -> None:
+    """Background worker entrypoint executing one queued training job."""
+    import asyncio
+    SessionLocal = get_session_factory()
+    db = SessionLocal()
+    try:
+        exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+        if not exp:
+            return
+        user = db.query(User).filter(User.id == exp.owner_id).first() if exp.owner_id else None
+        asyncio.run(_execute_training(exp_id, fast_demo, seed, db, user))
+    finally:
+        db.close()
+
+
+set_job_runner(_run_training_job_sync)
+
+
 @router.post("/{exp_id}/train")
 async def train_experiment(
     exp_id: int,
     fast_demo: bool = False,
     seed: Optional[int] = None,
+    wait: bool = False,
+    user: User = Depends(require_user),
     db: Session = Depends(get_db),
-    _: None = Depends(require_admin),
 ):
-    """Run the full training pipeline."""
+    """Queue training as a background job (or run inline when wait=true)."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+
+    active_job = (
+        db.query(TrainingJob)
+        .filter(
+            TrainingJob.experiment_id == exp_id,
+            TrainingJob.status.in_(["queued", "running"]),
+        )
+        .first()
+    )
+    if active_job:
+        raise HTTPException(409, "A training job for this experiment is already queued or running.")
+
+    check_and_increment_usage(db, user, "train")
+
+    if not wait:
+        exp.status = "queued"
+        exp.error_message = None
+        job = enqueue_job(db, owner_id=user.id, experiment_id=exp_id, fast_demo=fast_demo, seed=seed)
+        return {
+            "experiment_id": exp_id,
+            "job_id": job.id,
+            "status": "queued",
+            "job": job_to_dict(job),
+        }
+
+    return await _execute_training(exp_id, fast_demo, seed, db, user)
+
+
+async def _execute_training(
+    exp_id: int,
+    fast_demo: bool,
+    seed: Optional[int],
+    db: Session,
+    user: Optional[User] = None,
+):
     exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
@@ -1204,7 +1314,7 @@ async def train_experiment(
 
 
 @router.get("/{exp_id}/progress")
-async def get_training_progress(exp_id: int, db: Session = Depends(get_db)):
+async def get_training_progress(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Real, observed training progress for an experiment.
 
     Returns which model is actually running, the stage it is in, the Optuna
@@ -1212,15 +1322,15 @@ async def get_training_progress(exp_id: int, db: Session = Depends(get_db)):
     Deliberately reports no percentage and no ETA: the work is not linearly
     divisible, so either number would have to be invented.
     """
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
     return _exp_to_progress_response(exp, training_progress.get(exp_id))
 
 
 @router.get("/{exp_id}/status")
-async def get_status(exp_id: int, db: Session = Depends(get_db)):
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_status(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
     return {"experiment_id": exp_id, "status": exp.status}
@@ -1249,8 +1359,8 @@ def _best_model_from_results(exp: Experiment) -> Optional[dict]:
 
 
 @router.get("/{exp_id}/results")
-async def get_results(exp_id: int, db: Session = Depends(get_db)):
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_results(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
     if not exp.results_json:
@@ -1389,9 +1499,9 @@ def _build_research_evaluation(exp: Experiment, db: Session) -> dict:
 
 
 @router.get("/{exp_id}/pipeline-plan")
-async def get_pipeline_plan(exp_id: int, db: Session = Depends(get_db)):
+async def get_pipeline_plan(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Get the structured AutoML pipeline plan and execution provenance for an experiment."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
@@ -1496,7 +1606,7 @@ def _enrich_models(models: list[dict], exp: Experiment) -> list[dict]:
 
 
 @router.get("/{exp_id}/models")
-async def get_models(exp_id: int, db: Session = Depends(get_db)):
+async def get_models(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     runs = db.query(TrainingRun).filter(TrainingRun.experiment_id == exp_id).all()
     return [
         {
@@ -1517,8 +1627,8 @@ async def get_models(exp_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{exp_id}/explainability")
-async def get_explainability(exp_id: int, db: Session = Depends(get_db)):
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_explainability(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp or not exp.explainability_json:
         raise HTTPException(404, "Explainability data not found")
     return json.loads(exp.explainability_json)
@@ -1569,12 +1679,15 @@ async def predict(
     exp_id: int,
     features: dict,
     request: Request,
+    user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
     """Make a single prediction (public, rate-limited per visitor)."""
     _check_predict_rate_limit(request)
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
-    if not exp or exp.status != "completed":
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    if exp.status != "completed":
         raise HTTPException(400, "Experiment not completed")
 
     # Validate the supplied values against the experiment's input schema before
@@ -1666,13 +1779,15 @@ async def predict(
 
     # Keep a durable record of every single prediction: the predictions table
     # exists for this history, and it used to stay permanently empty.
-    _record_prediction(db, exp_id, "single", cleaned_inputs, result)
+    check_and_increment_usage(db, user, "predict")
+    _record_prediction(db, exp_id, "single", cleaned_inputs, result, owner_id=user.id)
     return result
 
 
 def _record_prediction(db: Session, exp_id: int, prediction_type: str,
                        inputs: dict, result: dict,
-                       batch_file_path: Optional[str] = None) -> None:
+                       batch_file_path: Optional[str] = None,
+                       owner_id: Optional[int] = None) -> None:
     """Persist one prediction run to the ``predictions`` table.
 
     Best effort by design: a failure to write history must never turn a
@@ -1682,6 +1797,7 @@ def _record_prediction(db: Session, exp_id: int, prediction_type: str,
     """
     try:
         db.add(Prediction(
+            owner_id=owner_id,
             experiment_id=exp_id,
             prediction_type=prediction_type,
             input_json=json.dumps(inputs, default=str),
@@ -1703,18 +1819,20 @@ def _record_prediction(db: Session, exp_id: int, prediction_type: str,
 async def batch_predict(
     exp_id: int,
     file: UploadFile = File(...),
+    user: User = Depends(require_user),
     db: Session = Depends(get_db),
-    _: None = Depends(require_admin),
 ):
     """Batch prediction from uploaded CSV."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
-    if not exp or exp.status != "completed":
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    if exp.status != "completed":
         raise HTTPException(400, "Experiment not completed")
 
     cache = _experiment_cache.get(exp_id)
     if not cache or cache["model"] is None:
         # Restore from disk
-        exp2 = db.query(Experiment).filter(Experiment.id == exp_id).first()
+        exp2 = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
         model_path = settings.models_path / f"model_{exp_id}.joblib"
         if not model_path.exists():
             raise HTTPException(400, "Model not found on disk. Please re-run training.")
@@ -1753,8 +1871,8 @@ async def batch_predict(
         if settings.MAX_DATASET_SIZE_MB >= 1024
         else f"{settings.MAX_DATASET_SIZE_MB} MB"
     )
-    if file.size and file.size > settings.max_dataset_size_bytes:
-        raise HTTPException(400, f"Batch file exceeds the maximum allowed size of {limit_label}.")
+    if file.size:
+        check_storage_quota(db, user, int(file.size))
 
     # Save the uploaded file under a unique name
     temp_path = settings.predictions_path / (
@@ -1815,14 +1933,15 @@ async def batch_predict(
         },
         result,
         batch_file_path=str(temp_path),
+        owner_id=user.id,
     )
     return result
 
 
 @router.get("/{exp_id}/report")
-async def generate_report(exp_id: int, db: Session = Depends(get_db)):
+async def generate_report(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Generate experiment report."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
@@ -1865,14 +1984,27 @@ async def generate_report(exp_id: int, db: Session = Depends(get_db)):
     path = reporter.save_report(html, str(exp_id), str(settings.storage_path))
 
     exp.report_path = path
+    try:
+        r_size = Path(path).stat().st_size if Path(path).exists() else 0
+        existing_rep = db.query(Report).filter(Report.experiment_id == exp_id, Report.owner_id == user.id).first()
+        if existing_rep:
+            existing_rep.file_path = path
+            existing_rep.file_size = r_size
+        else:
+            db.add(Report(owner_id=user.id, experiment_id=exp_id, file_path=path, file_size=r_size))
+    except Exception:
+        pass
     db.commit()
 
     return {"report_path": path, "report_url": f"/api/reports/report_{exp_id}.html"}
 
 
 @router.get("/{exp_id}/download-model")
-async def download_model(exp_id: int):
-    """Download trained model file."""
+async def download_model(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Download trained model file (owner only)."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Model not found")
     model_path = settings.models_path / f"model_{exp_id}.joblib"
     if not model_path.exists():
         raise HTTPException(404, "Model not found")
@@ -1884,8 +2016,11 @@ async def download_model(exp_id: int):
 
 
 @router.get("/{exp_id}/download-metadata")
-async def download_metadata(exp_id: int):
-    """Download model metadata."""
+async def download_metadata(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Download model metadata (owner only)."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Metadata not found")
     meta_path = settings.models_path / f"model_{exp_id}_metadata.json"
     if not meta_path.exists():
         raise HTTPException(404, "Metadata not found")
@@ -1894,10 +2029,12 @@ async def download_metadata(exp_id: int):
 
 
 @router.get("/{exp_id}/input-schema")
-async def get_input_schema(exp_id: int, db: Session = Depends(get_db)):
+async def get_input_schema(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Get input field schema for prediction form. Works after server restart."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
-    if not exp or exp.status != "completed":
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    if exp.status != "completed":
         raise HTTPException(400, "Experiment not completed")
     ds = db.query(Dataset).filter(Dataset.id == exp.dataset_id).first()
     if not ds:
