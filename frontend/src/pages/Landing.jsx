@@ -8,66 +8,83 @@ import ScrollRow, {
   ExperimentTile,
   SkeletonRow,
   TileArtwork,
-  formatScore,
+  formatMetricScore,
+  shortMetricLabel,
 } from '../components/Common/ScrollRow'
 import '../styles/browse.css'
 
-function BillboardBackdrop({ seed = 'automl-lens', featured = false }) {
-  let h = 0
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+function ModelScoresChart({ results }) {
+  if (!results || !Array.isArray(results.models)) return null
+  const metric = results.primary_metric
 
-  const cols = Array.from({ length: 24 }, (_, idx) => {
-    const val = ((h >> (idx % 16)) ^ (idx * 53 + h)) % 100
-    return 18 + (val % 68)
-  })
+  const rows = results.models
+    .filter((m) => m.status === 'COMPLETED')
+    .map((m) => {
+      const score =
+        m.optimized_metrics?.[metric] ??
+        m.baseline_metrics?.[metric] ??
+        null
+      return {
+        name: m.display_name || m.model_name,
+        score: typeof score === 'number' && Number.isFinite(score) ? score : null,
+        isBest: Boolean(m.is_best),
+      }
+    })
+    .filter((r) => r.score !== null)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+
+  if (rows.length === 0) return null
+
+  const maxAbs = Math.max(...rows.map((r) => Math.abs(r.score)), 0.001)
+  const metricLabel = shortMetricLabel(metric)
 
   return (
-    <div className="billboard-art" aria-hidden="true">
-      <svg className="billboard-svg" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMid slice">
-        <rect width="1440" height="720" fill="#101010" />
-        <g opacity="0.12">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <line key={i} x1="0" y1={i * 72} x2="1440" y2={i * 72} stroke="#ffffff" strokeWidth="1" />
-          ))}
-        </g>
-        <g transform="translate(520, 120)">
-          {cols.map((pct, i) => {
-            const barH = Math.round((pct / 100) * 480)
-            const y = 520 - barH
-            const isHighlight = featured && (i === 18 || i === 19)
-            return (
-              <rect
-                key={i}
-                x={i * 38}
-                y={y}
-                width="22"
-                height={barH}
-                fill={isHighlight ? '#e50914' : '#252525'}
-                opacity={isHighlight ? '0.68' : '0.85'}
-              />
-            )
-          })}
-        </g>
-      </svg>
-      <div className="billboard-scrim" />
+    <div className="billboard-chart" aria-label="Model scores chart">
+      <div className="billboard-chart-header">
+        <h2 className="billboard-chart-title">Model scores</h2>
+        {metricLabel && <span className="billboard-chart-metric">{metricLabel}</span>}
+      </div>
+      <div className="billboard-chart-list">
+        {rows.map((r) => {
+          const widthPct = Math.max(8, Math.min(100, (Math.max(0, r.score) / maxAbs) * 100))
+          return (
+            <div key={r.name} className="billboard-bar-row">
+              <span className={`billboard-bar-name ${r.isBest ? 'is-best' : ''}`} title={r.name}>
+                {r.name}
+              </span>
+              <div className="billboard-bar-track" aria-hidden="true">
+                <div
+                  className={`billboard-bar-fill ${r.isBest ? 'is-best' : ''}`}
+                  style={{ width: `${widthPct}%` }}
+                />
+              </div>
+              <span className="billboard-bar-score">
+                {formatMetricScore(r.score, metric)}
+              </span>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
 
 function ModelTile({ model, onSelect }) {
   const title = model.display_name || model.name || 'Model'
+  const subtitle = model.experimentName || model.family || model.task || 'Model'
   const metricText =
     model.score !== null && model.score !== undefined
-      ? formatScore(model.score)
+      ? formatMetricScore(model.score, model.primary_metric)
       : model.task || 'model'
+
   return (
     <button type="button" className="browse-tile" onClick={() => onSelect(model)}>
       <div className="browse-tile-media">
         <TileArtwork
-          seed={`model-${model.name}-${model.task}`}
+          seed={model.datasetName || `${model.name}-${model.task}`}
           label={title}
           tag={model.task || 'model'}
-          score={model.score ?? null}
           featured={Boolean(model.isBestWinner)}
         />
         <div className="browse-tile-hover-actions">
@@ -78,7 +95,7 @@ function ModelTile({ model, onSelect }) {
         </div>
       </div>
       <div className="browse-tile-footer">
-        <p className="browse-tile-title">{title}</p>
+        <p className="browse-tile-title">{subtitle}</p>
         <span className="browse-tile-metric">{metricText}</span>
       </div>
     </button>
@@ -106,7 +123,6 @@ function TileDetailModal({ item, datasetsById, onClose }) {
   let description = ''
   let actions = []
   let coverSeed = ''
-  let coverScore = null
   let featured = false
 
   if (kind === 'experiment') {
@@ -114,18 +130,14 @@ function TileDetailModal({ item, datasetsById, onClose }) {
     const dsName = ds?.original_filename || `Dataset #${data.dataset_id}`
     eyebrow = `${data.status || 'experiment'} · ${data.problem_type || 'auto'}`
     title = data.name || dsName
-    coverSeed = `${title}-${data.id}`
-    coverScore = data.best_score ?? null
+    coverSeed = dsName
     featured = data.status === 'completed'
     stats = [
       { label: 'Dataset', value: dsName },
       { label: 'Target', value: data.target_column || '—' },
       { label: 'Best model', value: data.best_model_name || 'Not trained yet' },
-      { label: 'Score', value: formatScore(data.best_score) },
+      { label: 'Score', value: formatMetricScore(data.best_score, data.primary_metric) },
     ]
-    if (data.primary_metric) {
-      stats.push({ label: 'Metric', value: data.primary_metric })
-    }
     actions = [
       { label: 'View results', primary: true, onClick: () => navigate(`/experiment/${data.id}`) },
     ]
@@ -135,7 +147,7 @@ function TileDetailModal({ item, datasetsById, onClose }) {
   } else if (kind === 'dataset') {
     eyebrow = 'dataset'
     title = data.original_filename || data.filename || `Dataset #${data.id}`
-    coverSeed = `ds-${data.id}-${title}`
+    coverSeed = title
     stats = [
       { label: 'Rows', value: Number(data.rows || 0).toLocaleString() },
       { label: 'Columns', value: Number(data.columns || 0).toLocaleString() },
@@ -150,17 +162,16 @@ function TileDetailModal({ item, datasetsById, onClose }) {
       { label: 'Start experiment', onClick: () => navigate('/dashboard?new=1') },
     ]
   } else if (kind === 'model') {
-    eyebrow = data.isBestWinner ? 'best model from experiment' : `model · ${data.task || 'tabular'}`
+    eyebrow = data.isBestWinner ? 'best model' : `model · ${data.task || 'tabular'}`
     title = data.display_name || data.name
-    coverSeed = `model-${data.name}-${data.task}`
-    coverScore = data.score ?? null
+    coverSeed = data.datasetName || `${data.name}-${data.task}`
     featured = Boolean(data.isBestWinner)
     stats = [
       { label: 'Task', value: data.task || '—' },
       { label: 'Family', value: data.family || data.category || 'Registry' },
     ]
     if (data.score !== null && data.score !== undefined) {
-      stats.push({ label: 'Score', value: formatScore(data.score) })
+      stats.push({ label: 'Score', value: formatMetricScore(data.score, data.primary_metric) })
     }
     if (data.experimentName) {
       stats.push({ label: 'Experiment', value: data.experimentName })
@@ -194,7 +205,7 @@ function TileDetailModal({ item, datasetsById, onClose }) {
           >
             <FiX />
           </button>
-          <TileArtwork seed={coverSeed} label={title} tag={eyebrow} score={coverScore} featured={featured} />
+          <TileArtwork seed={coverSeed} label={title} tag={eyebrow} featured={featured} />
         </div>
         <div className="tile-modal-body">
           <p className="tile-modal-eyebrow">{eyebrow}</p>
@@ -230,6 +241,7 @@ export default function Landing() {
   const [experiments, setExperiments] = useState([])
   const [datasets, setDatasets] = useState([])
   const [catalog, setCatalog] = useState([])
+  const [featuredResults, setFeaturedResults] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(null)
@@ -308,20 +320,44 @@ export default function Landing() {
 
   const featuredExp = topPerforming[0] || experiments[0] || null
 
+  useEffect(() => {
+    let active = true
+    if (!featuredExp || featuredExp.status !== 'completed') {
+      setFeaturedResults(null)
+      return undefined
+    }
+    api
+      .getResults(featuredExp.id)
+      .then((res) => {
+        if (active) setFeaturedResults(res.data || null)
+      })
+      .catch(() => {
+        if (active) setFeaturedResults(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [featuredExp?.id, featuredExp?.status])
+
   const bestModelsRow = useMemo(() => {
     if (completed.length > 0) {
       return completed
         .filter((e) => e.best_model_name)
-        .map((e) => ({
-          id: `exp-model-${e.id}`,
-          name: e.best_model_name,
-          display_name: e.best_model_name,
-          task: e.problem_type,
-          score: e.best_score,
-          experimentId: e.id,
-          experimentName: e.name || datasetsById[e.dataset_id]?.original_filename || `Experiment #${e.id}`,
-          isBestWinner: true,
-        }))
+        .map((e) => {
+          const dsName = datasetsById[e.dataset_id]?.original_filename
+          return {
+            id: `exp-model-${e.id}`,
+            name: e.best_model_name,
+            display_name: e.best_model_name,
+            task: e.problem_type,
+            primary_metric: e.primary_metric,
+            score: e.best_score,
+            datasetName: dsName,
+            experimentId: e.id,
+            experimentName: e.name || dsName || `Experiment #${e.id}`,
+            isBestWinner: true,
+          }
+        })
     }
     return catalog.slice(0, 12)
   }, [completed, catalog, datasetsById])
@@ -335,12 +371,10 @@ export default function Landing() {
       {loading ? (
         <>
           <section className="skeleton-billboard" aria-busy="true">
-            <div>
-              <div className="skeleton-block skeleton-eyebrow" />
-              <div className="skeleton-block skeleton-headline" />
-              <div className="skeleton-block skeleton-meta" />
-              <div className="skeleton-block skeleton-btns" />
-            </div>
+            <div className="skeleton-block skeleton-eyebrow" />
+            <div className="skeleton-block skeleton-headline" />
+            <div className="skeleton-block skeleton-meta" />
+            <div className="skeleton-block skeleton-btns" />
           </section>
           <div className="browse-rows">
             <SkeletonRow title="Top performing" count={5} />
@@ -351,74 +385,75 @@ export default function Landing() {
         <>
           {featuredExp ? (
             <section className="billboard">
-              <BillboardBackdrop
-                seed={`${featuredExp.id}-${featuredExp.name || featuredExp.target_column || ''}`}
-                featured={featuredExp.status === 'completed'}
-              />
-              <div className="billboard-content">
-                <p className="billboard-eyebrow">
-                  {featuredExp.status === 'completed'
-                    ? 'Latest completed experiment'
-                    : `Experiment · ${featuredExp.status || 'pending'}`}
-                </p>
-                <h1 className="billboard-title">
-                  {featuredExp.name ||
-                    datasetsById[featuredExp.dataset_id]?.original_filename ||
-                    `Experiment ${featuredExp.id}`}
-                </h1>
-                <p className="billboard-meta">
-                  <span>
-                    {datasetsById[featuredExp.dataset_id]?.original_filename ||
-                      `Dataset #${featuredExp.dataset_id}`}
-                  </span>
-                  {featuredExp.best_model_name && (
-                    <>
-                      <span className="billboard-dot">/</span>
-                      <span>{featuredExp.best_model_name}</span>
-                    </>
-                  )}
-                  {featuredExp.best_score !== null && featuredExp.best_score !== undefined && (
-                    <>
-                      <span className="billboard-dot">/</span>
-                      <span className="billboard-score">
-                        {formatScore(featuredExp.best_score)}
-                      </span>
-                    </>
-                  )}
-                </p>
-                <div className="billboard-actions">
-                  <Link to={`/experiment/${featuredExp.id}`} className="btn-primary-flat">
-                    View results
-                  </Link>
-                  {featuredExp.status === 'completed' ? (
-                    <Link to="/predictions" className="btn-secondary-flat">
-                      Predict
+              <div className={`billboard-inner ${featuredResults ? '' : 'is-single'}`}>
+                <div className="billboard-content">
+                  <p className="billboard-eyebrow">
+                    {featuredExp.status === 'completed'
+                      ? 'Top completed experiment'
+                      : `Experiment · ${featuredExp.status || 'pending'}`}
+                  </p>
+                  <h1 className="billboard-title">
+                    {featuredExp.name ||
+                      datasetsById[featuredExp.dataset_id]?.original_filename ||
+                      `Experiment ${featuredExp.id}`}
+                  </h1>
+                  <p className="billboard-meta">
+                    <span>
+                      {datasetsById[featuredExp.dataset_id]?.original_filename ||
+                        `Dataset #${featuredExp.dataset_id}`}
+                    </span>
+                    {featuredExp.best_model_name && (
+                      <>
+                        <span className="billboard-dot">/</span>
+                        <span>{featuredExp.best_model_name}</span>
+                      </>
+                    )}
+                    {featuredExp.best_score !== null && featuredExp.best_score !== undefined && (
+                      <>
+                        <span className="billboard-dot">/</span>
+                        <span className="billboard-score">
+                          {formatMetricScore(featuredExp.best_score, featuredExp.primary_metric)}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                  <div className="billboard-actions">
+                    <Link to={`/experiment/${featuredExp.id}`} className="btn-primary-flat">
+                      View results
                     </Link>
-                  ) : (
-                    <Link to="/dashboard?new=1" className="btn-secondary-flat">
-                      New experiment
-                    </Link>
-                  )}
+                    {featuredExp.status === 'completed' ? (
+                      <Link to="/predictions" className="btn-secondary-flat">
+                        Predict
+                      </Link>
+                    ) : (
+                      <Link to="/dashboard?new=1" className="btn-secondary-flat">
+                        New experiment
+                      </Link>
+                    )}
+                  </div>
                 </div>
+
+                {featuredResults && <ModelScoresChart results={featuredResults} />}
               </div>
             </section>
           ) : (
             <section className="billboard">
-              <BillboardBackdrop seed="empty-state" featured={false} />
-              <div className="billboard-content">
-                <p className="billboard-eyebrow">AutoML-Lens</p>
-                <h1 className="billboard-title">Upload your first dataset</h1>
-                <p className="billboard-desc">
-                  Add a CSV or Excel file to profile columns, compare models, tune parameters,
-                  and explore explainable results.
-                </p>
-                <div className="billboard-actions">
-                  <Link to="/datasets" className="btn-primary-flat">
-                    Upload dataset
-                  </Link>
-                  <Link to="/assistant" className="btn-secondary-flat">
-                    Open assistant
-                  </Link>
+              <div className="billboard-inner is-single">
+                <div className="billboard-content">
+                  <p className="billboard-eyebrow">AutoML-Lens</p>
+                  <h1 className="billboard-title">Upload your first dataset</h1>
+                  <p className="billboard-desc">
+                    Add a CSV or Excel file to profile columns, compare models, tune parameters,
+                    and explore explainable results.
+                  </p>
+                  <div className="billboard-actions">
+                    <Link to="/datasets" className="btn-primary-flat">
+                      Upload dataset
+                    </Link>
+                    <Link to="/assistant" className="btn-secondary-flat">
+                      Open assistant
+                    </Link>
+                  </div>
                 </div>
               </div>
             </section>
@@ -431,7 +466,6 @@ export default function Landing() {
               <ScrollRow
                 title="Continue experiments"
                 items={continueExperiments}
-                countLabel={`${continueExperiments.length}`}
                 renderItem={(exp) => (
                   <ExperimentTile
                     experiment={exp}
@@ -446,7 +480,6 @@ export default function Landing() {
               <ScrollRow
                 title="Top performing"
                 items={topPerforming}
-                countLabel={`${topPerforming.length}`}
                 renderItem={(exp, idx) => (
                   <ExperimentTile
                     experiment={exp}
@@ -461,7 +494,6 @@ export default function Landing() {
             <ScrollRow
               title="Your datasets"
               items={datasets}
-              countLabel={datasets.length > 0 ? `${datasets.length}` : null}
               emptyText={!hasData ? 'No datasets uploaded yet.' : null}
               renderItem={(ds) => (
                 <DatasetTile
@@ -473,9 +505,8 @@ export default function Landing() {
 
             {bestModelsRow.length > 0 && (
               <ScrollRow
-                title={completed.length > 0 ? "Best models" : "Model library"}
+                title={completed.length > 0 ? 'Best models' : 'Model library'}
                 items={bestModelsRow}
-                countLabel={`${bestModelsRow.length}`}
                 renderItem={(model) => (
                   <ModelTile
                     model={model}
