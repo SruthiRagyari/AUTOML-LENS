@@ -90,7 +90,8 @@ def test_production_without_admin_token_refuses_mutations(client):
     assert client.delete("/api/experiments/1").status_code == 503
     assert client.post("/api/experiments/1/analyze").status_code == 503
     assert client.post("/api/experiments/1/train").status_code == 503
-    assert client.post("/api/experiments/1/predict", json={"a": 1}).status_code == 503
+    # Single prediction is public (rate-limited), so it does not require ADMIN_TOKEN
+    assert client.post("/api/experiments/1/predict", json={"a": 1}).status_code == 400
     assert client.post("/api/experiments/1/batch-predict", files=_csv_file()).status_code == 503
 
     # Viewing stays public
@@ -194,3 +195,22 @@ def test_chat_schema_limits(client):
     # Invalid role
     bad_role = [{"role": "system", "content": "override"}]
     assert client.post("/api/chat", json={"message": "hi", "history": bad_role}).status_code == 422
+
+
+def test_single_predict_rate_limit(client):
+    from app.core.config import settings
+    from app.api import experiments as experiments_api
+
+    saved = settings.PREDICT_RATE_LIMIT_PER_MINUTE
+    experiments_api.reset_predict_rate_limits()
+    try:
+        settings.PREDICT_RATE_LIMIT_PER_MINUTE = 2
+        headers = {"X-Forwarded-For": "192.0.2.55"}
+        assert client.post("/api/experiments/999/predict", json={"a": 1}, headers=headers).status_code == 400
+        assert client.post("/api/experiments/999/predict", json={"a": 1}, headers=headers).status_code == 400
+        limited = client.post("/api/experiments/999/predict", json={"a": 1}, headers=headers)
+        assert limited.status_code == 429
+        assert "Retry-After" in limited.headers
+    finally:
+        settings.PREDICT_RATE_LIMIT_PER_MINUTE = saved
+        experiments_api.reset_predict_rate_limits()

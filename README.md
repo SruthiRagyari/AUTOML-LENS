@@ -212,3 +212,18 @@ npm run build
 ## 10. License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+
+
+## Security & AI Assistant Configuration
+
+Copy `backend/.env.example` to `backend/.env` and configure:
+
+- `LLM_PROVIDER=gemini` (or `openai` / `fallback`)
+- `GEMINI_API_KEY=<your key>` (only on the server, never committed)
+- `GEMINI_MODEL=gemini-3.5-flash-lite` (uses the official `google-genai` SDK)
+- `ADMIN_TOKEN=<random secret>` — required in production (`DEBUG=false`) for dataset upload/delete, experiment create/delete/analyze/train, and batch prediction. Viewing and single predictions remain public (single predictions and chat are rate-limited).
+- `MAX_DATASET_SIZE_MB=50` (nginx `client_max_body_size 55m;`)
+- `CHAT_RATE_LIMIT_PER_MINUTE=10`, `CHAT_DAILY_LIMIT_PER_VISITOR=50`, `CHAT_DAILY_CAP=500`
+- `PREDICT_RATE_LIMIT_PER_MINUTE=30`
+
+Streaming chat runs on `POST /api/chat/stream` (SSE with `X-Accel-Buffering: no`).

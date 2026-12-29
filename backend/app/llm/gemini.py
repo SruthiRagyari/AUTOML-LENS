@@ -75,7 +75,7 @@ def _build_system_instruction(
 class GeminiProvider(LLMProvider):
     """LLM provider using the official Google GenAI SDK (google-genai)."""
 
-    def __init__(self, api_key: str, model_name: str = "gemini-flash-lite-latest"):
+    def __init__(self, api_key: str, model_name: str = "gemini-3.5-flash-lite"):
         self.api_key = api_key
         self.model_name = model_name
         self._available: Optional[bool] = None

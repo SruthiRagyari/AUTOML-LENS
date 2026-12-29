@@ -27,7 +27,7 @@ flowchart TD
     end
 
     subgraph LLMPlanning ["2. Structured LLM Pipeline Planning"]
-        Context["📝 Training Profile Context (Zero Holdout Leakage)"]:::llmLayer
+        Context["📝 Training Profile Context (Held-Out Test Split)"]:::llmLayer
         LLMOrFallback{"🤖 Gemini / OpenAI / Deterministic Fallback"}:::llmLayer
         RawPlan["📋 Structured Pipeline Plan (JSON)"]:::llmLayer
         Validator{"🛡️ PipelinePlanValidator (Registry-Constrained)"}:::llmLayer
@@ -190,7 +190,7 @@ flowchart TD
 
 ## 3. Strict Holdout Isolation Contract
 
-A core scientific guarantee of AutoML-Lens is **zero data leakage**:
+A core scientific guarantee of AutoML-Lens is **leakage-resistant evaluation**:
 
 1. **Pre-Planning Partition**: The dataset is split into `train` (80%) and `holdout` (20%) using a deterministic random seed before profiling context is passed to the LLM.
 2. **Context Restriction**: The LLM prompt receives statistical summaries (column names, types, missing rates, value ranges) derived **strictly from the 80% training partition**. The holdout partition is invisible to the planner.

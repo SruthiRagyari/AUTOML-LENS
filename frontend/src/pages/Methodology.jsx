@@ -47,6 +47,53 @@ export default function Methodology() {
         </div>
       </div>
 
+
+      <div className="card section-card-spaced">
+        <h2>10-Step Pipeline Overview</h2>
+        <div className="pipeline-steps-grid">
+          {[
+            ['01', 'Data Ingestion', 'CSV / XLSX upload and structure checks'],
+            ['02', 'Profiling', 'Column types, missing values, and suitability report'],
+            ['03', 'LLM Planning', 'Structured plan validated against the model registry'],
+            ['04', 'Preprocessing', 'Fold-fitted numeric, categorical, and text transformers'],
+            ['05', 'Model Selection', '17 algorithms across classification and regression'],
+            ['06', 'Bayesian HPO', 'Optuna hyperparameter search with cross-validation'],
+            ['07', 'Model Fusion', 'Out-of-fold voting and stacking ensembles'],
+            ['08', 'Explainability', 'SHAP, feature importance, and permutation importance'],
+            ['09', 'Model Serving', 'Single-row and batch CSV predictions'],
+            ['10', 'Benchmark Report', 'Standalone HTML experiment and benchmark reports'],
+          ].map(([num, title, desc]) => (
+            <div key={num} className="pipeline-step-card">
+              <div className="pipeline-step-num">STEP {num}</div>
+              <div className="pipeline-step-title">{title}</div>
+              <div className="pipeline-step-desc">{desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card section-card-spaced">
+        <h2>Core Capabilities</h2>
+        <div className="stack-grid">
+          <div className="stack-card">
+            <div className="section-title">LLM-Guided Planning</div>
+            <p className="prose-muted">Structured JSON planning with Gemini or OpenAI-compatible APIs and a deterministic fallback when no key is configured.</p>
+          </div>
+          <div className="stack-card">
+            <div className="section-title">Optuna Tuning</div>
+            <p className="prose-muted">Bayesian hyperparameter optimization with cross-validation across supported model families.</p>
+          </div>
+          <div className="stack-card">
+            <div className="section-title">Holdout Discipline</div>
+            <p className="prose-muted">Separate holdout test split evaluated after model selection and tuning to reduce overfitting risk.</p>
+          </div>
+          <div className="stack-card">
+            <div className="section-title">Explainability &amp; Reports</div>
+            <p className="prose-muted">Feature importance charts, confusion matrices, and downloadable HTML benchmark reports.</p>
+          </div>
+        </div>
+      </div>
+
       <div className="card" style={{ marginBottom: 20 }}>
         <h2>4. Model Registry</h2>
         <div style={{ display: 'flex', gap: 24 }}>

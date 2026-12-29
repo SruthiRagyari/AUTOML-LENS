@@ -1,53 +1,43 @@
-import React, { useState, useEffect } from 'react'
-import { NavLink, Link, useNavigate } from 'react-router-dom'
-import {
-  FiGrid,
-  FiDatabase,
-  FiCpu,
-  FiTarget,
-  FiFileText,
-  FiMessageSquare,
-  FiPlus,
-  FiMenu,
-  FiX
-} from 'react-icons/fi'
+import React, { useEffect, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { FiMenu, FiX } from 'react-icons/fi'
+import '../../styles/browse.css'
 
-export default function Navbar() {
+const NAV_LINKS = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/dashboard', label: 'Experiments' },
+  { to: '/datasets', label: 'Datasets' },
+  { to: '/assistant', label: 'Assistant' },
+]
+
+export default function Navbar({ overlay = false }) {
   const [scrolled, setScrolled] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20)
-    }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const navLinks = [
-    { to: '/', label: 'Home' },
-    { to: '/dashboard', label: 'Experiments' },
-    { to: '/datasets', label: 'Datasets' },
-    { to: '/models', label: 'Models' },
-    { to: '/predictions', label: 'Predictions' },
-    { to: '/reports', label: 'Reports' },
-    { to: '/assistant', label: 'AI Assistant' },
-  ]
+  const solid = scrolled || !overlay
 
   return (
-    <header className={`netflix-navbar ${scrolled ? 'scrolled' : ''}`}>
-      <div className="nav-left">
-        <Link to="/" className="netflix-brand">
+    <header className={`site-navbar ${solid ? 'is-solid scrolled' : ''}`}>
+      <div className="site-nav-left">
+        <Link to="/" className="site-brand" onClick={() => setMobileOpen(false)}>
           <span className="netflix-brand-logo">AUTOML-LENS</span>
         </Link>
 
-        <nav className="nav-links">
-          {navLinks.map((item) => (
+        <nav className="site-nav-links" aria-label="Primary navigation">
+          {NAV_LINKS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              className={({ isActive }) => `nav-link-item ${isActive ? 'active' : ''}`}
+              end={item.end}
+              className={({ isActive }) => `site-nav-link ${isActive ? 'active' : ''}`}
             >
               {item.label}
             </NavLink>
@@ -55,53 +45,47 @@ export default function Navbar() {
         </nav>
       </div>
 
-      <div className="nav-right">
-        <div className="system-status-pill" title="FastAPI backend connected and operating">
-          <span className="status-dot-pulse"></span>
-          <span>System Online</span>
-        </div>
-
+      <div className="site-nav-right">
         <button
-          className="btn-netflix-primary"
-          onClick={() => navigate('/dashboard?new=1')}
-          title="Create a new AutoML experiment"
           type="button"
+          className="site-nav-cta"
+          onClick={() => navigate('/dashboard?new=1')}
         >
-          <FiPlus />
-          <span>New Experiment</span>
+          New experiment
         </button>
 
         <button
-          className="mobile-nav-toggle"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle Navigation Menu"
           type="button"
+          className="site-mobile-toggle"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileOpen}
         >
-          {mobileMenuOpen ? <FiX /> : <FiMenu />}
+          {mobileOpen ? <FiX /> : <FiMenu />}
         </button>
       </div>
 
-      {mobileMenuOpen && (
-        <div className="mobile-menu-drawer">
-          {navLinks.map((item) => (
-            <Link
+      {mobileOpen && (
+        <nav className="site-mobile-drawer" aria-label="Mobile navigation">
+          {NAV_LINKS.map((item) => (
+            <NavLink
               key={item.to}
               to={item.to}
-              className="mobile-nav-item"
-              onClick={() => setMobileMenuOpen(false)}
+              end={item.end}
+              className={({ isActive }) => `site-mobile-link ${isActive ? 'active' : ''}`}
+              onClick={() => setMobileOpen(false)}
             >
-              <span>{item.label}</span>
-            </Link>
+              {item.label}
+            </NavLink>
           ))}
           <Link
             to="/dashboard?new=1"
-            className="btn-netflix-primary"
-            style={{ width: '100%', marginTop: '16px' }}
-            onClick={() => setMobileMenuOpen(false)}
+            className="site-mobile-cta"
+            onClick={() => setMobileOpen(false)}
           >
-            <FiPlus /> New Experiment
+            New experiment
           </Link>
-        </div>
+        </nav>
       )}
     </header>
   )

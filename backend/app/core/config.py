@@ -47,11 +47,12 @@ class Settings(BaseSettings):
     CHAT_RATE_LIMIT_PER_MINUTE: int = 10
     CHAT_DAILY_LIMIT_PER_VISITOR: int = 50
     CHAT_DAILY_CAP: int = 500
+    PREDICT_RATE_LIMIT_PER_MINUTE: int = 30
 
     # LLM
     LLM_PROVIDER: str = "fallback"
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-flash-lite-latest"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "gpt-4o-mini"

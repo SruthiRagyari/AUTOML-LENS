@@ -8,7 +8,7 @@ import uuid
 from collections import OrderedDict
 from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from fastapi import APIRouter, HTTPException, Depends, Request, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 import pandas as pd
@@ -1521,14 +1521,55 @@ async def get_explainability(exp_id: int, db: Session = Depends(get_db)):
     return json.loads(exp.explainability_json)
 
 
+import threading as _threading
+from collections import defaultdict as _defaultdict, deque as _deque
+
+_predict_rate_lock = _threading.Lock()
+_predict_minute_buckets: dict[str, _deque[float]] = _defaultdict(_deque)
+
+
+def reset_predict_rate_limits() -> None:
+    """Clear in-memory single-prediction rate-limit buckets (used by tests)."""
+    with _predict_rate_lock:
+        _predict_minute_buckets.clear()
+
+
+def _predict_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip() or "unknown"
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _check_predict_rate_limit(request: Request) -> None:
+    now = time.monotonic()
+    visitor = _predict_client_ip(request)
+    with _predict_rate_lock:
+        bucket = _predict_minute_buckets[visitor]
+        cutoff = now - 60.0
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if len(bucket) >= settings.PREDICT_RATE_LIMIT_PER_MINUTE:
+            retry_after = max(1, int(60.0 - (now - bucket[0])) + 1)
+            raise HTTPException(
+                status_code=429,
+                detail="Too many prediction requests. Please wait a moment and try again.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        bucket.append(now)
+
+
 @router.post("/{exp_id}/predict")
 async def predict(
     exp_id: int,
     features: dict,
+    request: Request,
     db: Session = Depends(get_db),
-    _: None = Depends(require_admin),
 ):
-    """Make a single prediction."""
+    """Make a single prediction (public, rate-limited per visitor)."""
+    _check_predict_rate_limit(request)
     exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
     if not exp or exp.status != "completed":
         raise HTTPException(400, "Experiment not completed")

@@ -27,7 +27,7 @@ class LLMManager:
     def _init_provider(self) -> LLMProvider:
         if self.provider_type == "gemini":
             key = self.config.get("GEMINI_API_KEY", "")
-            model = self.config.get("GEMINI_MODEL", "gemini-flash-lite-latest")
+            model = self.config.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
             if key:
                 provider = GeminiProvider(api_key=key, model_name=model)
                 if provider.is_available():

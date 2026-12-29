@@ -18,7 +18,7 @@ Traditional AutoML systems suffer from three primary challenges:
 ## 3. Objectives
 1. **Safe LLM Integration**: Incorporate LLMs as structured pipeline planners producing schema-enforced declarative plans without executing arbitrary code.
 2. **Registry-Constrained Execution**: Validate all LLM-proposed models and transformations against strict registries (`ModelRegistry`, `OPERATION_REGISTRY`).
-3. **Zero Data Leakage**: Implement fold-safe preprocessing and an untouchable post-selection holdout partition.
+3. **Leakage-Resistant Evaluation**: Implement fold-safe preprocessing and an untouchable post-selection holdout partition.
 4. **Reproducibility & Provenance**: Ensure every run captures git commit revisions, dataset SHA-256 hashes, random seeds, and trial parameters.
 5. **Rigorous Empirical Benchmarking**: Evaluate LLM-guided AutoML against deterministic AutoML across multiple reproducible seeds on standard tabular datasets.
 

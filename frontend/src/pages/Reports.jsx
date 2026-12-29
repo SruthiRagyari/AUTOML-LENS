@@ -111,7 +111,7 @@ export default function Reports() {
                   Primary Metric: <strong style={{ color: '#fff' }}>{dsInfo.primary_metric}</strong>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                <div className="responsive-grid-2">
                   <div style={{ background: '#111', padding: '12px', borderRadius: 'var(--radius-sm)' }}>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Deterministic Mean</div>
                     <div style={{ fontSize: '16px', fontWeight: '800', color: '#fff', marginTop: '4px' }}>

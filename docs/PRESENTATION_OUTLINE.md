@@ -11,7 +11,7 @@
 - **Presenter**: Engineering Research Team
 - **Key Visual**: High-level visual banner showing React UI, FastAPI logo, and pipeline flow.
 - **Presenter Speech**:
-  > "Good morning, technical reviewers. Today we present AutoML-Lens, an automated machine learning framework that introduces structured Large Language Model planning into tabular data pipelines while enforcing strict safety air-gaps, fold-safe execution, and zero data leakage."
+  > "Good morning, technical reviewers. Today we present AutoML-Lens, an automated machine learning framework that introduces structured Large Language Model planning into tabular data pipelines while enforcing strict safety air-gaps, fold-safe execution, and a separate holdout evaluation split."
 
 ---
 
