@@ -38,7 +38,15 @@ class Settings(BaseSettings):
     STORAGE_PATH: str = "./storage"
 
     # Upload limits
-    MAX_DATASET_SIZE_MB: int = 1024
+    MAX_DATASET_SIZE_MB: int = 50
+
+    # Admin authentication for mutating routes
+    ADMIN_TOKEN: str = ""
+
+    # Chat rate limits
+    CHAT_RATE_LIMIT_PER_MINUTE: int = 10
+    CHAT_DAILY_LIMIT_PER_VISITOR: int = 50
+    CHAT_DAILY_CAP: int = 500
 
     # LLM
     LLM_PROVIDER: str = "fallback"
@@ -51,6 +59,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return not self.DEBUG
 
     @property
     def max_dataset_size_bytes(self) -> int:

@@ -1,7 +1,7 @@
 """Tests for dataset upload size limits and validation.
 
 Verifies:
-1. Default limit is 1 GB (1024 MB = 1,073,741,824 bytes).
+1. Default limit is 50 MB (52,428,800 bytes).
 2. Files below the limit are accepted.
 3. Files at/near the limit are handled correctly.
 4. Files above the configured limit are rejected with 400 and clear message.
@@ -60,15 +60,15 @@ def sample_csv_bytes(rows=10):
     return df.to_csv(index=False).encode("utf-8")
 
 
-def test_default_config_is_1gb():
-    """Ensure default configuration is 1024 MB = 1 GB."""
-    assert settings.MAX_DATASET_SIZE_MB == 1024
-    assert settings.max_dataset_size_bytes == 1024 * 1024 * 1024
-    assert MAX_FILE_SIZE == 1024 * 1024 * 1024
+def test_default_config_is_50mb():
+    """Ensure default configuration is 50 MB."""
+    assert settings.MAX_DATASET_SIZE_MB == 50
+    assert settings.max_dataset_size_bytes == 50 * 1024 * 1024
+    assert MAX_FILE_SIZE == 50 * 1024 * 1024
 
 
 def test_file_below_limit_accepted(client):
-    """Small file well below 1 GB must be accepted."""
+    """Small file well below 50 MB must be accepted."""
     data = sample_csv_bytes(20)
     r = client.post("/api/datasets/upload", files={"file": ("small.csv", data, "text/csv")})
     assert r.status_code == 200

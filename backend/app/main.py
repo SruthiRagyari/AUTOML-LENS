@@ -88,6 +88,8 @@ def create_app() -> FastAPI:
             "version": settings.APP_VERSION,
             "llm_provider": provider_info["name"],
             "llm_available": provider_info["available"],
+            "admin_required": bool((settings.ADMIN_TOKEN or "").strip() or settings.is_production),
+            "admin_configured": bool((settings.ADMIN_TOKEN or "").strip()),
         }
 
     # Serve reports as static files

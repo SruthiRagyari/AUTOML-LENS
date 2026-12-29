@@ -12,10 +12,12 @@ import History from './pages/History'
 import Methodology from './pages/Methodology'
 import About from './pages/About'
 import Layout from './components/Layout/Layout'
+import AdminTokenModal from './components/Common/AdminTokenModal'
 
 export default function App() {
   return (
     <BrowserRouter>
+      <AdminTokenModal />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route element={<Layout />}>

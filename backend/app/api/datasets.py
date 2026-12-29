@@ -9,7 +9,7 @@ import pandas as pd
 
 from app.core.config import settings
 from app.core.database import get_db, Dataset
-from app.core.security import validate_file_extension, generate_safe_filename
+from app.core.security import validate_file_extension, generate_safe_filename, require_admin
 from app.services.profiler import DatasetProfiler
 from app.services.suitability import assess_suitability
 from app.utils.file_utils import load_dataframe
@@ -41,7 +41,11 @@ def _unusable_structure(df: pd.DataFrame) -> Optional[str]:
 
 
 @router.post("/upload")
-async def upload_dataset(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def upload_dataset(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Upload a CSV or XLSX dataset."""
     if not file.filename:
         raise HTTPException(400, "No file provided")
@@ -161,7 +165,11 @@ async def get_dataset(dataset_id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/{dataset_id}")
-async def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
+async def delete_dataset(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Delete a dataset and its backing file if safe."""
     ds = db.query(Dataset).filter(Dataset.id == dataset_id).first()
     if not ds:

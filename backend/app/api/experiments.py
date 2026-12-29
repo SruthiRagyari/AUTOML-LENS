@@ -18,6 +18,7 @@ from sklearn.model_selection import train_test_split
 
 from app.core.config import settings
 from app.core.database import get_db, Dataset, Experiment, TrainingRun, Prediction
+from app.core.security import require_admin
 from app.services.profiler import DatasetProfiler
 from app.services.preprocessor import PreprocessingEngine
 from app.services.feature_engineer import FeatureEngineer
@@ -320,7 +321,11 @@ def _exp_to_progress_response(exp: Experiment, live: Optional[TrainingProgress])
 
 
 @router.post("")
-async def create_experiment(req: ExperimentCreateRequest, db: Session = Depends(get_db)):
+async def create_experiment(
+    req: ExperimentCreateRequest,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Create a new experiment."""
     ds = db.query(Dataset).filter(Dataset.id == req.dataset_id).first()
     if not ds:
@@ -437,7 +442,11 @@ async def get_experiment(exp_id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/{exp_id}")
-async def delete_experiment(exp_id: int, db: Session = Depends(get_db)):
+async def delete_experiment(
+    exp_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Delete an experiment and its associated runs/predictions."""
     exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
     if not exp:
@@ -475,8 +484,12 @@ _ANALYSIS_FROZEN_STATUSES = ("training", "completed")
 
 
 @router.post("/{exp_id}/analyze")
-async def analyze_experiment(exp_id: int, force: bool = False,
-                             db: Session = Depends(get_db)):
+async def analyze_experiment(
+    exp_id: int,
+    force: bool = False,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Run LLM analysis on the dataset.
 
     Idempotent for a run that already has a stored analysis and is training or
@@ -587,7 +600,13 @@ async def analyze_experiment(exp_id: int, force: bool = False,
 
 
 @router.post("/{exp_id}/train")
-async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[int] = None, db: Session = Depends(get_db)):
+async def train_experiment(
+    exp_id: int,
+    fast_demo: bool = False,
+    seed: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Run the full training pipeline."""
     exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
     if not exp:
@@ -1503,7 +1522,12 @@ async def get_explainability(exp_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{exp_id}/predict")
-async def predict(exp_id: int, features: dict, db: Session = Depends(get_db)):
+async def predict(
+    exp_id: int,
+    features: dict,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Make a single prediction."""
     exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
     if not exp or exp.status != "completed":
@@ -1632,7 +1656,12 @@ def _record_prediction(db: Session, exp_id: int, prediction_type: str,
 
 
 @router.post("/{exp_id}/batch-predict")
-async def batch_predict(exp_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def batch_predict(
+    exp_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
     """Batch prediction from uploaded CSV."""
     exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
     if not exp or exp.status != "completed":

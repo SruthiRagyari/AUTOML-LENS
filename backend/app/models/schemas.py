@@ -2,7 +2,7 @@
 from __future__ import annotations
 from datetime import datetime
 from typing import Any, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # ─── Dataset ───────────────────────────────────────────────
@@ -187,11 +187,61 @@ class BatchPredictResponse(BaseModel):
 
 
 # ─── Chat ─────────────────────────────────────────────────
+MAX_CHAT_MESSAGE_CHARS = 4000
+MAX_CHAT_HISTORY_ITEMS = 40
+MAX_CHAT_HISTORY_ITEM_CHARS = 8000
+MAX_CHAT_HISTORY_TOTAL_CHARS = 32000
+
+
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(..., min_length=1, max_length=MAX_CHAT_MESSAGE_CHARS)
     experiment_id: Optional[int] = None
     context_mode: Optional[str] = "general"  # "general" | "project"
-    history: Optional[list[dict]] = None
+    history: Optional[list[dict]] = Field(default=None, max_length=MAX_CHAT_HISTORY_ITEMS)
+
+    @field_validator("message")
+    @classmethod
+    def validate_message_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Message cannot be empty.")
+        return stripped
+
+    @field_validator("context_mode")
+    @classmethod
+    def validate_context_mode(cls, value: Optional[str]) -> str:
+        mode = (value or "general").strip().lower()
+        if mode not in {"general", "project"}:
+            raise ValueError("context_mode must be 'general' or 'project'.")
+        return mode
+
+    @field_validator("history")
+    @classmethod
+    def validate_history(cls, value: Optional[list[dict]]) -> Optional[list[dict]]:
+        if value is None:
+            return None
+        cleaned: list[dict] = []
+        total_chars = 0
+        for item in value:
+            if not isinstance(item, dict):
+                raise ValueError("Each history entry must be an object.")
+            role = str(item.get("role", "")).strip().lower()
+            if role not in {"user", "assistant", "model"}:
+                raise ValueError("History role must be 'user', 'assistant', or 'model'.")
+            content = item.get("content", "")
+            if not isinstance(content, str):
+                raise ValueError("History content must be a string.")
+            if len(content) > MAX_CHAT_HISTORY_ITEM_CHARS:
+                raise ValueError(
+                    f"Each history message must be at most {MAX_CHAT_HISTORY_ITEM_CHARS} characters."
+                )
+            total_chars += len(content)
+            if total_chars > MAX_CHAT_HISTORY_TOTAL_CHARS:
+                raise ValueError(
+                    f"Total history size must be at most {MAX_CHAT_HISTORY_TOTAL_CHARS} characters."
+                )
+            cleaned.append({"role": role, "content": content})
+        return cleaned
 
 
 class ChatResponse(BaseModel):

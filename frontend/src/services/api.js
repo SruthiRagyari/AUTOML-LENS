@@ -7,18 +7,88 @@ import axios from 'axios'
 // calls its own origin ('/api'), which is the default used in development and when the
 // backend serves the built frontend from the same domain.
 //
-// Only the public backend URL belongs here - never an API key.
+// Only the public backend URL belongs here - never an API key or admin token.
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
+const ADMIN_TOKEN_KEY = 'automl_lens_admin_token'
 
 /** Absolute (or root-relative) URL for an API path, honouring VITE_API_BASE_URL. */
 export const apiUrl = (path) => `${API_BASE}/api${path}`
 
+export function getAdminToken() {
+  try {
+    return window.sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setAdminToken(token) {
+  try {
+    if (token && token.trim()) {
+      window.sessionStorage.setItem(ADMIN_TOKEN_KEY, token.trim())
+    } else {
+      window.sessionStorage.removeItem(ADMIN_TOKEN_KEY)
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function clearAdminToken() {
+  setAdminToken('')
+}
+
+/**
+ * Ask the user for an admin token via the global modal.
+ * Resolves with the entered token string, or null if cancelled.
+ */
+export function requestAdminToken(reason = 'Admin token required for this action.') {
+  return new Promise((resolve) => {
+    window.dispatchEvent(
+      new CustomEvent('automl:admin-token-required', {
+        detail: { reason, resolve },
+      })
+    )
+  })
+}
+
 const API = axios.create({ baseURL: `${API_BASE}/api` })
 
-// Response interceptor for error handling
+API.interceptors.request.use((config) => {
+  const token = getAdminToken()
+  if (token) {
+    config.headers = config.headers || {}
+    config.headers['X-Admin-Token'] = token
+  }
+  return config
+})
+
+// Prompt once for the session admin token when a protected action returns 401.
 API.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const status = error.response?.status
+    const detail = String(error.response?.data?.detail || '')
+    const config = error.config
+
+    if (
+      status === 401 &&
+      config &&
+      !config._adminRetry &&
+      detail.toLowerCase().includes('admin token')
+    ) {
+      const reason = detail.toLowerCase().includes('invalid')
+        ? 'That admin token was rejected. Please enter a valid token.'
+        : 'Enter the admin token for this browser session to continue.'
+      const token = await requestAdminToken(reason)
+      if (token) {
+        config._adminRetry = true
+        config.headers = config.headers || {}
+        config.headers['X-Admin-Token'] = token
+        return API.request(config)
+      }
+    }
+
     console.error('API Error:', error.response?.data || error.message)
     return Promise.reject(error)
   }
