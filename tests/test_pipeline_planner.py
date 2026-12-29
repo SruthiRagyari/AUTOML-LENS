@@ -19,6 +19,7 @@ Covers:
 16. No arbitrary code execution from LLM output
 17. Database and storage isolation
 """
+from conftest import authenticate_test_client
 import copy
 import json
 import os
@@ -107,6 +108,7 @@ def isolated_client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as client:
+            authenticate_test_client(client, 'test_pipeline_planner_py@example.com')
             yield client
     finally:
         settings.DATABASE_URL = saved_db
@@ -500,7 +502,7 @@ def test_pipeline_plan_api_end_to_end(isolated_client):
     assert an_data["pipeline_plan"]["target_column"] == "Churn"
 
     # 3. Train experiment (fast demo mode)
-    r = isolated_client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&seed=42")
+    r = isolated_client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&seed=42&wait=true")
     assert r.status_code == 200
 
     # 4. Pipeline plan endpoint after training (returns full execution provenance)

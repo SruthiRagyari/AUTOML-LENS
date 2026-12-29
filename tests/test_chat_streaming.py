@@ -1,4 +1,5 @@
 """Tests for SSE chat streaming, history deduplication, and strict failure handling."""
+from conftest import authenticate_test_client
 import json
 import os
 import sys
@@ -38,6 +39,7 @@ def client(tmp_path_factory):
 
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_chat_streaming_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():

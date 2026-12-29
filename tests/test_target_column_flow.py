@@ -19,6 +19,7 @@ profiling, the *real* dataset columns must be reachable -- under
 the upload response, under ``column_names``. Nothing here hard-codes a dataset
 or a specific column name.
 """
+from conftest import authenticate_test_client
 import io
 import os
 import sys
@@ -110,6 +111,7 @@ def client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_target_column_flow_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():

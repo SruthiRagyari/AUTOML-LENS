@@ -63,6 +63,9 @@ export default function Assistant() {
     selectConversation,
     renameConversation,
     deleteConversation,
+    searchConversations,
+    searchQuery,
+    messages,
     sendMessage,
     stopStreaming,
     regenerateLast,
@@ -99,7 +102,6 @@ export default function Assistant() {
     }
   }, [routeExpId, setSelectedExperimentId, setUseExperimentContext])
 
-  const messages = activeConversation?.messages || []
 
   useEffect(() => {
     if (stickToBottomRef.current) {
@@ -197,6 +199,14 @@ export default function Assistant() {
           </button>
         </div>
 
+        <input
+          type="search"
+          className="chat-search-input"
+          placeholder="Search chats..."
+          aria-label="Search conversations"
+          value={searchQuery || ''}
+          onChange={(e) => searchConversations(e.target.value)}
+        />
         <div className="chatgpt-conv-list" role="list">
           {conversations.map((conv) => {
             const isActive = conv.id === activeId
@@ -343,7 +353,7 @@ export default function Assistant() {
               {messages.map((msg, idx) => (
                 <article
                   key={msg.id || idx}
-                  className={`chatgpt-msg ${msg.role} ${msg.error ? 'is-error' : ''}`}
+                  className={`chatgpt-msg ${msg.role} ${(msg.error || msg.is_error) ? 'is-error' : ''}`}
                 >
                   <div className="chatgpt-msg-role">
                     {msg.role === 'user' ? 'You' : 'Assistant'}

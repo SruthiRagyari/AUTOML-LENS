@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 
 /**
  * Renders the REAL per-trial Optuna history persisted at train time.

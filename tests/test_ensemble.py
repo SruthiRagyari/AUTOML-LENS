@@ -15,6 +15,7 @@ Covers:
 - Regression test proving ensemble weights are not learned from holdout
 - Full isolated API training with ensemble candidates
 """
+from conftest import authenticate_test_client
 import os
 import sys
 import tempfile
@@ -448,6 +449,7 @@ def isolated_client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_ensemble_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -479,7 +481,7 @@ def test_ensemble_in_api_train_and_results(isolated_client):
     assert r.status_code == 200
 
     # 4. Train (fast_demo=True, seed=42)
-    r = isolated_client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&seed=42")
+    r = isolated_client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&seed=42&wait=true")
     assert r.status_code == 200
     train_data = r.json()
 

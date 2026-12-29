@@ -7,6 +7,7 @@ flow into training; persisted research trace; full classification and
 regression runs. No LLM API key is required - the real Gemini test lives in
 test_real_gemini.py.
 """
+from conftest import authenticate_test_client
 import io
 import json
 import os
@@ -74,6 +75,7 @@ def client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_model_selection_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -252,7 +254,7 @@ def test_recommendations_drive_training_candidates(client):
         {"model_id": "svr", "reason": "wrong task"},
     ])
 
-    trained = client.post(f"/api/experiments/{exp_id}/train")
+    trained = client.post(f"/api/experiments/{exp_id}/train?wait=true")
     assert trained.status_code == 200, trained.text
     trace = trained.json()["model_selection"]
 
@@ -285,7 +287,7 @@ def test_recommendation_provenance_is_persisted(client):
         {"model_id": "not_a_real_model", "reason": "made up"},
     ])
 
-    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert trained.status_code == 200, trained.text
 
     from app.core.database import get_session_factory, Experiment
@@ -326,7 +328,7 @@ def test_end_to_end_classification(client):
     _, exp_id, analysis = create_and_analyze(client, "ms_e2e_clf")
     assert analysis["result"]["model_recommendations"], \
         "fallback must propose structured recommendations"
-    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert trained.status_code == 200, trained.text
     body = trained.json()
     assert body["best_model"] is not None
@@ -348,7 +350,7 @@ def test_end_to_end_regression(client):
         problem_type="regression", metric="r2",
     )
     assert analysis["result"]["model_selection_source"] == "deterministic_defaults"
-    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert trained.status_code == 200, trained.text
     body = trained.json()
     assert body["best_model"] is not None

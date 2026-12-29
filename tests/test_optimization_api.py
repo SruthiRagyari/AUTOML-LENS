@@ -1,4 +1,5 @@
 """API-level test: optimization provenance is persisted and served back."""
+from conftest import authenticate_test_client
 import io
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
@@ -37,6 +38,7 @@ def client(tmp_path_factory):
 
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_optimization_api_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -69,7 +71,7 @@ def _upload_and_train(client, name, problem_type="classification",
     })
     assert exp.status_code == 200, exp.text
     exp_id = exp.json()["id"]
-    suffix = "?fast_demo=true" if fast_demo else ""
+    suffix = "?fast_demo=true&wait=true" if fast_demo else "?wait=true"
     trained = client.post(f"/api/experiments/{exp_id}/train{suffix}")
     assert trained.status_code == 200, trained.text
     return exp_id, trained.json()

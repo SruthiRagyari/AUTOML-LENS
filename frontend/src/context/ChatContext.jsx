@@ -1,101 +1,83 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../services/api'
-
-const STORAGE_KEY = 'automl_lens_conversations_v1'
-const ACTIVE_KEY = 'automl_lens_active_conversation_v1'
-const MAX_HISTORY_MESSAGES = 30
+import { useAuth } from './AuthContext'
 
 const ChatContext = createContext(null)
 
-function makeId(prefix = 'id') {
+function tempId(prefix = 'tmp') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-function createEmptyConversation(title = 'New chat') {
-  const now = new Date().toISOString()
-  return {
-    id: makeId('conv'),
-    title,
-    createdAt: now,
-    updatedAt: now,
-    messages: [],
-  }
-}
-
-function loadInitialConversations() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed
-      }
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return [createEmptyConversation()]
-}
-
-function loadInitialActiveId(conversations) {
-  try {
-    const saved = window.localStorage.getItem(ACTIVE_KEY)
-    if (saved && conversations.some((c) => c.id === saved)) {
-      return saved
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return conversations[0]?.id || ''
-}
-
-function buildTitle(text) {
-  const cleaned = text.replace(/\s+/g, ' ').trim()
-  if (!cleaned) return 'New chat'
-  return cleaned.length > 40 ? `${cleaned.slice(0, 40)}...` : cleaned
-}
-
 export function ChatProvider({ children }) {
-  const [conversations, setConversations] = useState(loadInitialConversations)
-  const [activeId, setActiveId] = useState(() => loadInitialActiveId(loadInitialConversations()))
+  const { user, isAuthenticated } = useAuth()
+  const [conversations, setConversations] = useState([])
+  const [activeId, setActiveId] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [searchQuery, setSearchQuery] = useState('')
+  const [loadingList, setLoadingList] = useState(false)
   const [streaming, setStreaming] = useState(false)
   const [providerName, setProviderName] = useState('')
   const [useExperimentContext, setUseExperimentContext] = useState(true)
   const [selectedExperimentId, setSelectedExperimentId] = useState('')
   const abortRef = useRef(null)
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations))
-    } catch {
-      // Ignore storage quota errors
+  const loadConversations = useCallback(async (q = '') => {
+    if (!isAuthenticated) {
+      setConversations([])
+      setActiveId(null)
+      setMessages([])
+      return
     }
-  }, [conversations])
-
-  useEffect(() => {
+    setLoadingList(true)
     try {
-      if (activeId) {
-        window.localStorage.setItem(ACTIVE_KEY, activeId)
-      }
+      const res = await api.listConversations(q)
+      const list = res.data?.conversations || []
+      setConversations(list)
+      return list
     } catch {
-      // Ignore storage errors
+      return []
+    } finally {
+      setLoadingList(false)
     }
-  }, [activeId])
+  }, [isAuthenticated])
 
+  const loadConversationMessages = useCallback(async (convId) => {
+    if (!convId || !isAuthenticated) {
+      setMessages([])
+      return
+    }
+    try {
+      const res = await api.getConversation(convId)
+      setMessages(res.data?.messages || [])
+    } catch {
+      setMessages([])
+    }
+  }, [isAuthenticated])
+
+  // Clear all chat state cleanly when user signs out or switches account
   useEffect(() => {
-    if (!conversations.some((c) => c.id === activeId)) {
-      if (conversations.length > 0) {
-        setActiveId(conversations[0].id)
+    if (!isAuthenticated || !user?.id) {
+      setConversations([])
+      setActiveId(null)
+      setMessages([])
+      setSearchQuery('')
+      setProviderName('')
+      setSelectedExperimentId('')
+      return
+    }
+    loadConversations('').then((list) => {
+      if (list && list.length > 0) {
+        setActiveId(list[0].id)
+        loadConversationMessages(list[0].id)
       } else {
-        const fresh = createEmptyConversation()
-        setConversations([fresh])
-        setActiveId(fresh.id)
+        setActiveId(null)
+        setMessages([])
       }
-    }
-  }, [conversations, activeId])
+    })
+  }, [isAuthenticated, user?.id, loadConversations, loadConversationMessages])
 
   const activeConversation = useMemo(
-    () => conversations.find((c) => c.id === activeId) || conversations[0],
+    () => conversations.find((c) => c.id === activeId) || null,
     [conversations, activeId]
   )
 
@@ -107,251 +89,188 @@ export function ChatProvider({ children }) {
     setStreaming(false)
   }, [])
 
-  const newConversation = useCallback(() => {
+  const newConversation = useCallback(async () => {
     stopStreaming()
-    const fresh = createEmptyConversation()
-    setConversations((prev) => [fresh, ...prev])
-    setActiveId(fresh.id)
-    return fresh.id
-  }, [stopStreaming])
+    if (!isAuthenticated) return null
+    try {
+      const res = await api.createConversation({ title: 'New chat' })
+      const conv = res.data?.conversation
+      if (conv) {
+        setConversations((prev) => [conv, ...prev])
+        setActiveId(conv.id)
+        setMessages([])
+        return conv.id
+      }
+    } catch {
+      // Ignore
+    }
+    return null
+  }, [isAuthenticated, stopStreaming])
 
-  const selectConversation = useCallback(
-    (id) => {
-      if (id === activeId) return
-      stopStreaming()
-      setActiveId(id)
-    },
-    [activeId, stopStreaming]
-  )
+  const selectConversation = useCallback(async (id) => {
+    if (id === activeId) return
+    stopStreaming()
+    setActiveId(id)
+    await loadConversationMessages(id)
+  }, [activeId, stopStreaming, loadConversationMessages])
 
-  const renameConversation = useCallback((id, title) => {
+  const renameConversation = useCallback(async (id, title) => {
     const cleaned = title.trim()
     if (!cleaned) return
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === id ? { ...c, title: cleaned.slice(0, 80), updatedAt: new Date().toISOString() } : c
-      )
-    )
+    try {
+      const res = await api.updateConversation(id, { title: cleaned.slice(0, 120) })
+      const updated = res.data?.conversation
+      if (updated) {
+        setConversations((prev) => prev.map((c) => (c.id === id ? updated : c)))
+      }
+    } catch {
+      // Ignore
+    }
   }, [])
 
-  const deleteConversation = useCallback(
-    (id) => {
-      if (id === activeId) stopStreaming()
+  const deleteConversation = useCallback(async (id) => {
+    if (id === activeId) stopStreaming()
+    try {
+      await api.deleteConversation(id)
       setConversations((prev) => {
         const remaining = prev.filter((c) => c.id !== id)
-        if (remaining.length === 0) {
-          const fresh = createEmptyConversation()
-          setActiveId(fresh.id)
-          return [fresh]
-        }
         if (id === activeId) {
-          setActiveId(remaining[0].id)
+          const next = remaining[0]?.id || null
+          setActiveId(next)
+          if (next) {
+            loadConversationMessages(next)
+          } else {
+            setMessages([])
+          }
         }
         return remaining
       })
-    },
-    [activeId, stopStreaming]
-  )
+    } catch {
+      // Ignore
+    }
+  }, [activeId, stopStreaming, loadConversationMessages])
 
-  const runStream = useCallback(
-    async ({ convId, userText, priorMessages, assistantMsgId, experimentId, contextMode }) => {
-      const controller = new AbortController()
-      abortRef.current = controller
-      setStreaming(true)
+  const searchConversations = useCallback(async (q) => {
+    setSearchQuery(q)
+    await loadConversations(q)
+  }, [loadConversations])
 
-      // Send ONLY prior messages in history; never duplicate the current message.
-      const history = priorMessages
-        .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.error && m.content?.trim())
-        .slice(-MAX_HISTORY_MESSAGES)
-        .map((m) => ({ role: m.role, content: m.content }))
+  const runStream = useCallback(async ({ convId, userText, assistantMsgId, experimentId, contextMode, regenerate = false }) => {
+    const controller = new AbortController()
+    abortRef.current = controller
+    setStreaming(true)
+    let accumulated = ''
+    let resolvedConvId = convId
 
-      let accumulated = ''
-
-      try {
-        await api.chatStream(
-          {
-            message: userText,
-            experimentId: contextMode === 'project' && experimentId ? Number(experimentId) : null,
-            contextMode: contextMode === 'project' && experimentId ? 'project' : 'general',
-            history,
+    try {
+      await api.chatStream(
+        {
+          message: userText,
+          conversationId: convId,
+          regenerate,
+          experimentId: contextMode === 'project' && experimentId ? Number(experimentId) : null,
+          contextMode: contextMode === 'project' && experimentId ? 'project' : 'general',
+          history: [],
+        },
+        {
+          signal: controller.signal,
+          onMeta: (meta) => {
+            if (meta.provider) setProviderName(meta.provider)
+            if (meta.conversation_id && !resolvedConvId) {
+              resolvedConvId = meta.conversation_id
+              setActiveId(resolvedConvId)
+            }
           },
-          {
-            signal: controller.signal,
-            onMeta: (meta) => {
-              if (meta.provider) setProviderName(meta.provider)
-              setConversations((prev) =>
-                prev.map((c) => {
-                  if (c.id !== convId) return c
-                  return {
-                    ...c,
-                    messages: c.messages.map((m) =>
-                      m.id === assistantMsgId
-                        ? { ...m, provider: meta.provider, isFallback: Boolean(meta.is_fallback) }
-                        : m
-                    ),
-                  }
-                })
-              )
-            },
-            onDelta: (chunk) => {
-              accumulated += chunk
-              setConversations((prev) =>
-                prev.map((c) => {
-                  if (c.id !== convId) return c
-                  return {
-                    ...c,
-                    updatedAt: new Date().toISOString(),
-                    messages: c.messages.map((m) =>
-                      m.id === assistantMsgId ? { ...m, content: accumulated } : m
-                    ),
-                  }
-                })
-              )
-            },
-          }
+          onDelta: (chunk) => {
+            accumulated += chunk
+            setMessages((prev) =>
+              prev.map((m) => (m.id === assistantMsgId ? { ...m, content: accumulated } : m))
+            )
+          },
+        }
+      )
+      if (!accumulated.trim()) {
+        throw new Error('AI unavailable, try again')
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId && !m.content.trim()
+              ? { ...m, content: 'Generation stopped.', stopped: true }
+              : m
+          )
         )
-
-        if (!accumulated.trim()) {
-          throw new Error('AI unavailable, try again')
-        }
-      } catch (err) {
-        if (err?.name === 'AbortError') {
-          // User pressed Stop; keep whatever text has already streamed.
-          setConversations((prev) =>
-            prev.map((c) => {
-              if (c.id !== convId) return c
-              const msgs = c.messages.map((m) =>
-                m.id === assistantMsgId && !m.content.trim()
-                  ? { ...m, content: 'Generation stopped.', stopped: true }
-                  : m
-              )
-              return { ...c, messages: msgs, updatedAt: new Date().toISOString() }
-            })
+      } else {
+        const msg = err?.message || 'AI unavailable, try again'
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId ? { ...m, content: msg, is_error: true, error: true } : m
           )
-        } else {
-          const message =
-            err?.message && (err.message.includes('limit') || err.message.includes('Too many'))
-              ? err.message
-              : 'AI unavailable, try again'
-          setConversations((prev) =>
-            prev.map((c) => {
-              if (c.id !== convId) return c
-              return {
-                ...c,
-                updatedAt: new Date().toISOString(),
-                messages: c.messages.map((m) =>
-                  m.id === assistantMsgId
-                    ? { ...m, content: message, error: true }
-                    : m
-                ),
-              }
-            })
-          )
-        }
-      } finally {
-        if (abortRef.current === controller) {
-          abortRef.current = null
-        }
-        setStreaming(false)
+        )
       }
-    },
-    []
-  )
-
-  const sendMessage = useCallback(
-    async (text, { experimentId = null, contextMode = 'general' } = {}) => {
-      const trimmed = (text || '').trim()
-      if (!trimmed || streaming || !activeConversation) return
-
-      const convId = activeConversation.id
-      const priorMessages = activeConversation.messages
-      const now = new Date().toISOString()
-      const userMsg = { id: makeId('msg'), role: 'user', content: trimmed, createdAt: now }
-      const assistantMsgId = makeId('msg')
-      const assistantPlaceholder = {
-        id: assistantMsgId,
-        role: 'assistant',
-        content: '',
-        createdAt: now,
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null
+      setStreaming(false)
+      loadConversations(searchQuery)
+      if (resolvedConvId) {
+        loadConversationMessages(resolvedConvId)
       }
+    }
+  }, [loadConversations, loadConversationMessages, searchQuery])
 
-      const isFirstUserMessage = !priorMessages.some((m) => m.role === 'user')
-      setConversations((prev) =>
-        prev.map((c) => {
-          if (c.id !== convId) return c
-          return {
-            ...c,
-            title: isFirstUserMessage && c.title === 'New chat' ? buildTitle(trimmed) : c.title,
-            updatedAt: now,
-            messages: [...c.messages, userMsg, assistantPlaceholder],
-          }
-        })
-      )
+  const sendMessage = useCallback(async (text, { experimentId = null, contextMode = 'general' } = {}) => {
+    const trimmed = (text || '').trim()
+    if (!trimmed || streaming || !isAuthenticated) return
 
-      await runStream({
-        convId,
-        userText: trimmed,
-        priorMessages,
-        assistantMsgId,
-        experimentId,
-        contextMode,
-      })
-    },
-    [activeConversation, runStream, streaming]
-  )
+    let targetConvId = activeId
+    if (!targetConvId) {
+      targetConvId = await newConversation()
+    }
+    const userMsg = { id: tempId('u'), role: 'user', content: trimmed }
+    const assistantMsgId = tempId('a')
+    setMessages((prev) => [...prev, userMsg, { id: assistantMsgId, role: 'assistant', content: '' }])
 
-  const regenerateLast = useCallback(
-    async ({ experimentId = null, contextMode = 'general' } = {}) => {
-      if (streaming || !activeConversation) return
-      const msgs = activeConversation.messages
-      let lastUserIdx = -1
-      for (let i = msgs.length - 1; i >= 0; i--) {
-        if (msgs[i].role === 'user') {
-          lastUserIdx = i
-          break
-        }
-      }
-      if (lastUserIdx < 0) return
+    await runStream({
+      convId: targetConvId,
+      userText: trimmed,
+      assistantMsgId,
+      experimentId,
+      contextMode,
+      regenerate: false,
+    })
+  }, [activeId, isAuthenticated, newConversation, runStream, streaming])
 
-      const lastUser = msgs[lastUserIdx]
-      const priorMessages = msgs.slice(0, lastUserIdx)
-      const assistantMsgId = makeId('msg')
-      const assistantPlaceholder = {
-        id: assistantMsgId,
-        role: 'assistant',
-        content: '',
-        createdAt: new Date().toISOString(),
-      }
+  const regenerateLast = useCallback(async ({ experimentId = null, contextMode = 'general' } = {}) => {
+    if (streaming || !activeId) return
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+    if (!lastUser) return
 
-      const convId = activeConversation.id
-      setConversations((prev) =>
-        prev.map((c) => {
-          if (c.id !== convId) return c
-          return {
-            ...c,
-            updatedAt: new Date().toISOString(),
-            messages: [...msgs.slice(0, lastUserIdx + 1), assistantPlaceholder],
-          }
-        })
-      )
+    const assistantMsgId = tempId('a')
+    setMessages((prev) => {
+      const idx = [...prev].reverse().findIndex((m) => m.role === 'assistant')
+      const trimmed = idx === 0 ? prev.slice(0, -1) : prev
+      return [...trimmed, { id: assistantMsgId, role: 'assistant', content: '' }]
+    })
 
-      await runStream({
-        convId,
-        userText: lastUser.content,
-        priorMessages,
-        assistantMsgId,
-        experimentId,
-        contextMode,
-      })
-    },
-    [activeConversation, runStream, streaming]
-  )
+    await runStream({
+      convId: activeId,
+      userText: lastUser.content,
+      assistantMsgId,
+      experimentId,
+      contextMode,
+      regenerate: true,
+    })
+  }, [activeId, messages, runStream, streaming])
 
   const value = useMemo(
     () => ({
       conversations,
-      activeConversation,
+      activeConversation: activeConversation || { id: activeId, title: 'New chat', messages },
+      messages,
       activeId,
+      loadingList,
+      searchQuery,
       streaming,
       providerName,
       useExperimentContext,
@@ -362,6 +281,7 @@ export function ChatProvider({ children }) {
       selectConversation,
       renameConversation,
       deleteConversation,
+      searchConversations,
       sendMessage,
       stopStreaming,
       regenerateLast,
@@ -370,6 +290,9 @@ export function ChatProvider({ children }) {
       conversations,
       activeConversation,
       activeId,
+      messages,
+      loadingList,
+      searchQuery,
       streaming,
       providerName,
       useExperimentContext,
@@ -378,6 +301,7 @@ export function ChatProvider({ children }) {
       selectConversation,
       renameConversation,
       deleteConversation,
+      searchConversations,
       sendMessage,
       stopStreaming,
       regenerateLast,
@@ -389,8 +313,6 @@ export function ChatProvider({ children }) {
 
 export function useChat() {
   const ctx = useContext(ChatContext)
-  if (!ctx) {
-    throw new Error('useChat must be used inside ChatProvider')
-  }
+  if (!ctx) throw new Error('useChat must be used inside ChatProvider')
   return ctx
 }

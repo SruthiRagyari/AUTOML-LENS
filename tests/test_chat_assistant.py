@@ -1,4 +1,5 @@
 """Chat regression tests: no secret/config dumps, real project answers, history."""
+from conftest import authenticate_test_client
 import os
 import sys
 
@@ -34,6 +35,7 @@ def client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_chat_assistant_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():

@@ -36,13 +36,17 @@ function ModelScoresChart({ results }) {
 
   if (rows.length === 0) return null
 
+  const winner = rows.find((r) => r.isBest)
+  const highestTest = rows[0]
+  const winnerNotBestTest = Boolean(winner && highestTest && winner.name !== highestTest.name && highestTest.score > winner.score)
+  const winnerCvScore = results.selection?.selected_model_cv_score ?? results.research_evaluation?.winner_cv_score ?? null
   const maxAbs = Math.max(...rows.map((r) => Math.abs(r.score)), 0.001)
   const metricLabel = shortMetricLabel(metric)
 
   return (
     <div className="billboard-chart" aria-label="Model scores chart">
       <div className="billboard-chart-header">
-        <h2 className="billboard-chart-title">Model scores</h2>
+        <h2 className="billboard-chart-title">Model test scores</h2>
         {metricLabel && <span className="billboard-chart-metric">{metricLabel}</span>}
       </div>
       <div className="billboard-chart-list">
@@ -51,7 +55,7 @@ function ModelScoresChart({ results }) {
           return (
             <div key={r.name} className="billboard-bar-row">
               <span className={`billboard-bar-name ${r.isBest ? 'is-best' : ''}`} title={r.name}>
-                {r.name}
+                {r.name}{r.isBest ? ' (chosen)' : ''}
               </span>
               <div className="billboard-bar-track" aria-hidden="true">
                 <div
@@ -66,6 +70,14 @@ function ModelScoresChart({ results }) {
           )
         })}
       </div>
+      {winnerNotBestTest && (
+        <p className="billboard-cv-note">
+          <strong>{winner.name}</strong> was chosen by cross-validation (CV) score
+          {winnerCvScore != null ? ` (${metricLabel} ${Number(winnerCvScore).toFixed(3)})` : ''},
+          while <strong>{highestTest.name}</strong> had the higher held-out test score
+          ({formatMetricScore(highestTest.score, metric)}). The test split is only used after selection.
+        </p>
+      )}
     </div>
   )
 }
@@ -453,11 +465,10 @@ export default function Landing() {
             <section className="billboard">
               <div className="billboard-inner is-single">
                 <div className="billboard-content">
-                  <p className="billboard-eyebrow">AutoML-Lens</p>
-                  <h1 className="billboard-title">Upload your first dataset</h1>
+                  <p className="billboard-eyebrow">Get started</p>
+                  <h1 className="billboard-title">Your private AutoML workspace</h1>
                   <p className="billboard-desc">
-                    Add a CSV or Excel file to profile columns, compare models, tune parameters,
-                    and explore explainable results.
+                    Follow 4 simple steps to train and explain your first model from your own data.
                   </p>
                   <div className="billboard-actions">
                     <Link to="/datasets" className="btn-primary-flat">
@@ -531,9 +542,36 @@ export default function Landing() {
               )}
             />
 
-            {bestModelsRow.length > 0 && (
+            {!hasData && (
+              <section className="page" style={{ paddingTop: 12, paddingBottom: 16 }}>
+                <div className="onboarding-steps">
+                  <div className="onboarding-step">
+                    <div className="onboarding-step-num">STEP 1</div>
+                    <h2 className="onboarding-step-title">Upload dataset</h2>
+                    <p className="onboarding-step-text">Add a CSV or Excel file on the Datasets page.</p>
+                  </div>
+                  <div className="onboarding-step">
+                    <div className="onboarding-step-num">STEP 2</div>
+                    <h2 className="onboarding-step-title">Choose target</h2>
+                    <p className="onboarding-step-text">Pick the column you want to predict and review checks.</p>
+                  </div>
+                  <div className="onboarding-step">
+                    <div className="onboarding-step-num">STEP 3</div>
+                    <h2 className="onboarding-step-title">Train</h2>
+                    <p className="onboarding-step-text">Run models in the background queue and track progress live.</p>
+                  </div>
+                  <div className="onboarding-step">
+                    <div className="onboarding-step-num">STEP 4</div>
+                    <h2 className="onboarding-step-title">Predict</h2>
+                    <p className="onboarding-step-text">Make predictions, export reports, and ask the AI assistant.</p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {completed.length > 0 && bestModelsRow.length > 0 && (
               <ScrollRow
-                title={completed.length > 0 ? 'Best models' : 'Model library'}
+                title="Best models"
                 items={bestModelsRow}
                 renderItem={(model) => (
                   <ModelTile

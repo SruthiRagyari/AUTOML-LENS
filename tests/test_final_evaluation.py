@@ -16,6 +16,7 @@ Covers all 14 requirements from Section 16 of the research specification:
 13. LLM condition remains functional (mocked LLM through validator)
 14. Zero modification of production DB or storage
 """
+from conftest import authenticate_test_client
 import copy
 import json
 import math
@@ -578,6 +579,7 @@ def test_benchmark_api_endpoints():
     """Verify /api/experiments/benchmarks/summary and /report endpoints return valid responses."""
     client = TestClient(app)
     
+    authenticate_test_client(client, 'test_final_evaluation_py@example.com')
     res_summary = client.get("/api/experiments/benchmarks/summary")
     assert res_summary.status_code == 200
     data = res_summary.json()

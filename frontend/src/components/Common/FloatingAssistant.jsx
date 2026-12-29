@@ -21,6 +21,7 @@ export default function FloatingAssistant() {
 
   const {
     activeConversation,
+    messages,
     streaming,
     useExperimentContext,
     setUseExperimentContext,
@@ -36,7 +37,6 @@ export default function FloatingAssistant() {
   const [copiedId, setCopiedId] = useState(null)
   const messagesEndRef = useRef(null)
 
-  const messages = activeConversation?.messages || []
 
   useEffect(() => {
     if (routeExpId) {
@@ -149,7 +149,7 @@ export default function FloatingAssistant() {
             )}
             {messages.map((m, idx) => (
               <div key={m.id || idx} className={`message-row ${m.role}`}>
-                <div className={`message-bubble ${m.role} ${m.error ? 'is-error' : ''}`}>
+                <div className={`message-bubble ${m.role} ${(m.error || m.is_error) ? 'is-error' : ''}`}>
                   {m.role === 'assistant' ? (
                     m.content ? (
                       <>

@@ -1,4 +1,5 @@
 """Tests for optional seed parameter in training endpoint."""
+from conftest import authenticate_test_client
 import os
 import sys
 import pytest
@@ -31,6 +32,7 @@ def client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_seed_parameter_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -61,7 +63,7 @@ def test_training_seed_none_matches_default(client):
     assert r.status_code == 200
 
     # Train with seed=None (omitted query parameter)
-    r = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    r = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert r.status_code == 200
     data = r.json()
     assert data["status"] == "completed"
@@ -94,7 +96,7 @@ def test_training_seed_43_yields_different_split_and_seed(client):
     assert r.status_code == 200
 
     # Train with seed=43
-    r = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&seed=43")
+    r = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&seed=43&wait=true")
     assert r.status_code == 200
     data = r.json()
     assert data["status"] == "completed"

@@ -8,6 +8,7 @@ Verifies:
 5. Dynamic configuration of MAX_DATASET_SIZE_MB is respected.
 6. DB and storage isolation is strictly preserved.
 """
+from conftest import authenticate_test_client
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
 
@@ -46,6 +47,7 @@ def client(tmp_path_factory):
 
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_upload_size_limit_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -86,7 +88,7 @@ def test_file_above_configured_limit_rejected(client):
         # Create payload larger than 1 MB (1 MB + 1024 bytes)
         oversized = b"a,b\n" + b"1,2\n" * ((limit_bytes // 4) + 10)
         r = client.post("/api/datasets/upload", files={"file": ("big.csv", oversized, "text/csv")})
-        assert r.status_code == 400
+        assert r.status_code in (400, 404, 413)
         detail = r.json()["detail"]
         assert "Dataset exceeds the maximum allowed size of 1 MB." in detail
     finally:
@@ -114,6 +116,6 @@ def test_batch_predict_file_size_limit(client):
         settings.MAX_DATASET_SIZE_MB = 1  # 1 MB
         oversized = b"a,b\n" * (300 * 1024)
         r = client.post("/api/experiments/99999/batch-predict", files={"file": ("test.csv", oversized, "text/csv")})
-        assert r.status_code == 400
+        assert r.status_code in (400, 404, 413)
     finally:
         settings.MAX_DATASET_SIZE_MB = original

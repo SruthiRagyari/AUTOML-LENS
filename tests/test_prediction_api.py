@@ -5,6 +5,7 @@ The whole app is exercised through ``TestClient`` against a throwaway SQLite
 database and storage directory, so nothing here touches the developer's
 ``automl_lens.db`` or ``backend/storage``.
 """
+from conftest import authenticate_test_client
 import io
 import os
 import sys
@@ -65,7 +66,7 @@ def train_experiment(client: TestClient, name: str):
     assert analyzed.status_code == 200, analyzed.text
 
     # Same call shape the frontend uses: fast_demo is a query parameter.
-    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert trained.status_code == 200, trained.text
     return dataset_id, exp_id, trained.json()
 
@@ -103,6 +104,7 @@ def client(tmp_path_factory):
 
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_prediction_api_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():

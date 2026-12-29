@@ -9,6 +9,7 @@ Two things must hold:
    answered while training was in flight. A poll issued concurrently with a
    running experiment must now be served promptly.
 """
+from conftest import authenticate_test_client
 import threading
 import time
 
@@ -42,6 +43,7 @@ def client(tmp_path, monkeypatch):
     experiments_api._experiment_cache.clear()
     from app.main import app
     with TestClient(app) as c:
+        authenticate_test_client(c, 'test_training_progress_api_py@example.com')
         yield c
     database_module._engine = None
     database_module._SessionLocal = None
@@ -76,7 +78,7 @@ class TestProgressEndpoint:
 
     def test_after_training_progress_holds_real_counts(self, client):
         eid = _experiment(client, "trained")
-        client.post(f"/api/experiments/{eid}/train")
+        client.post(f"/api/experiments/{eid}/train?wait=true")
         body = client.get(f"/api/experiments/{eid}/progress").json()
 
         assert body["experiment_status"] == "completed"
@@ -93,7 +95,7 @@ class TestProgressEndpoint:
 
     def test_no_fabricated_percentage_or_eta_anywhere(self, client):
         eid = _experiment(client, "nofake")
-        client.post(f"/api/experiments/{eid}/train")
+        client.post(f"/api/experiments/{eid}/train?wait=true")
         prog = client.get(f"/api/experiments/{eid}/progress").json()["progress"]
         for key in prog:
             assert not any(bad in key.lower() for bad in FORBIDDEN), key
@@ -103,7 +105,7 @@ class TestProgressEndpoint:
 
     def test_progress_survives_the_request(self, client):
         eid = _experiment(client, "persist")
-        client.post(f"/api/experiments/{eid}/train")
+        client.post(f"/api/experiments/{eid}/train?wait=true")
         first = client.get(f"/api/experiments/{eid}/progress").json()
         second = client.get(f"/api/experiments/{eid}/progress").json()
         assert first["progress"] == second["progress"]
@@ -122,7 +124,7 @@ class TestEventLoopIsNotBlocked:
 
         def run():
             try:
-                outcome["resp"] = client.post(f"/api/experiments/{eid}/train")
+                outcome["resp"] = client.post(f"/api/experiments/{eid}/train?wait=true")
             except Exception as exc:            # pragma: no cover
                 outcome["exc"] = exc
 
@@ -161,7 +163,7 @@ class TestEventLoopIsNotBlocked:
         seen = []
 
         def run():
-            client.post(f"/api/experiments/{eid}/train")
+            client.post(f"/api/experiments/{eid}/train?wait=true")
 
         t = threading.Thread(target=run, daemon=True)
         t.start()
@@ -182,7 +184,7 @@ class TestEventLoopIsNotBlocked:
     def test_training_still_returns_real_results(self, client):
         """Offloading to a thread must not change the payload."""
         eid = _experiment(client, "payload")
-        body = client.post(f"/api/experiments/{eid}/train").json()
+        body = client.post(f"/api/experiments/{eid}/train?wait=true").json()
         assert body["status"] == "completed"
         assert body["models"]
         assert body["best_model"] is not None

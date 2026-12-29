@@ -1,0 +1,388 @@
+/* Auth, Welcome, Profile, Admin, Privacy, 404, and Onboarding styles */
+
+.auth-shell {
+  min-height: 100vh;
+  background: #141414;
+  color: #f5f5f5;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.auth-topbar {
+  height: 64px;
+  padding: 0 4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #111111;
+}
+
+.auth-brand {
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 1.85rem;
+  letter-spacing: 0.06em;
+  color: #e50914;
+  text-decoration: none;
+}
+
+.auth-topbar-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px 60px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: #1b1b1b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 32px 28px;
+}
+
+.auth-title {
+  margin: 0 0 8px;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 2.2rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.auth-subtitle {
+  margin: 0 0 22px;
+  font-size: 0.92rem;
+  color: #b3b3b3;
+  line-height: 1.5;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-field label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #d4d4d4;
+}
+
+.auth-input {
+  width: 100%;
+  padding: 11px 12px;
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+.auth-input:focus {
+  outline: 2px solid #e50914;
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.auth-btn {
+  width: 100%;
+  padding: 12px 16px;
+  background: #e50914;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-btn:hover {
+  background: #c10710;
+}
+
+.auth-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 16px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.auth-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.auth-alert {
+  padding: 11px 13px;
+  border-radius: 4px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.auth-alert.error {
+  background: #2a1416;
+  border-left: 3px solid #e50914;
+  color: #fca5a5;
+}
+
+.auth-alert.success {
+  background: #13251a;
+  border-left: 3px solid #46d369;
+  color: #bbf7d0;
+}
+
+.auth-alert.info {
+  background: #1c1f24;
+  border-left: 3px solid #60a5fa;
+  color: #e5e7eb;
+}
+
+.auth-footer-links {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: #b3b3b3;
+  text-align: center;
+}
+
+.auth-footer-links a {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Public Welcome page */
+.welcome-hero {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 72px 4% 48px;
+}
+
+.welcome-eyebrow {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #a3a3a3;
+}
+
+.welcome-title {
+  margin: 0 0 16px;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: clamp(2.8rem, 7vw, 5.2rem);
+  font-weight: 400;
+  line-height: 0.95;
+  color: #ffffff;
+}
+
+.welcome-desc {
+  margin: 0 0 28px;
+  max-width: 600px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: #b8b8b8;
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 52px;
+}
+
+.onboarding-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.onboarding-step {
+  background: #1b1b1b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 18px;
+}
+
+.onboarding-step-num {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #e50914;
+  margin-bottom: 6px;
+}
+
+.onboarding-step-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.onboarding-step-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #b3b3b3;
+}
+
+/* Profile & Admin */
+.quota-bar-track {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.quota-bar-fill {
+  height: 100%;
+  background: #e50914;
+  border-radius: 4px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
+.admin-table th {
+  color: #9a9a9a;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.status-pill.active {
+  background: #13251a;
+  color: #46d369;
+}
+
+.status-pill.disabled {
+  background: #2a1416;
+  color: #f87171;
+}
+
+.danger-zone {
+  border-color: rgba(229, 9, 20, 0.45) !important;
+}
+
+.site-user-menu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-nav-signout {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #d4d4d4;
+  border-radius: 4px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.site-nav-signout:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.not-found-box {
+  text-align: center;
+  padding: 80px 20px;
+}
+
+.not-found-code {
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 5rem;
+  line-height: 1;
+  color: #e50914;
+  margin-bottom: 8px;
+}
+
+.chat-search-input {
+  width: 100%;
+  padding: 8px 10px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  color: #f5f5f5;
+  font-size: 0.84rem;
+}
+
+.chat-search-input:focus {
+  outline: 1px solid #e50914;
+  border-color: transparent;
+}
+
+.billboard-cv-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: #b8b8b8;
+}
+
+@media (max-width: 480px) {
+  .auth-topbar { padding: 0 12px; gap: 8px; }
+  .auth-brand { font-size: 1.45rem; white-space: nowrap; flex-shrink: 0; }
+  .auth-topbar-links { gap: 8px; flex-shrink: 0; }
+  .auth-topbar-links .auth-btn-secondary,
+  .auth-topbar-links .btn-primary-flat {
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+}

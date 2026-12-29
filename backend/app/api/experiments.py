@@ -1300,6 +1300,8 @@ async def _execute_training(
 
     except Exception as e:
         logger.exception(f"Training failed: {e}")
+        db.rollback()
+        exp = db.query(Experiment).filter(Experiment.id == exp_id).first() or exp
         exp.status = "failed"
         exp.error_message = str(e)
         db.commit()

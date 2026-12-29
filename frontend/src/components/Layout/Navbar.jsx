@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { FiMenu, FiX } from 'react-icons/fi'
+import { useAuth } from '../../context/AuthContext'
 import '../../styles/browse.css'
+import '../../styles/auth.css'
 
-const NAV_LINKS = [
+const BASE_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/dashboard', label: 'Experiments' },
   { to: '/datasets', label: 'Datasets' },
@@ -11,6 +13,7 @@ const NAV_LINKS = [
 ]
 
 export default function Navbar({ overlay = false }) {
+  const { user, isAdmin, logout } = useAuth()
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
@@ -22,7 +25,14 @@ export default function Navbar({ overlay = false }) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  const links = isAdmin ? [...BASE_LINKS, { to: '/admin', label: 'Admin' }] : BASE_LINKS
   const solid = scrolled || !overlay
+
+  const handleSignOut = async () => {
+    setMobileOpen(false)
+    await logout()
+    navigate('/welcome', { replace: true })
+  }
 
   return (
     <header className={`site-navbar ${solid ? 'is-solid scrolled' : ''}`}>
@@ -32,7 +42,7 @@ export default function Navbar({ overlay = false }) {
         </Link>
 
         <nav className="site-nav-links" aria-label="Primary navigation">
-          {NAV_LINKS.map((item) => (
+          {links.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -46,13 +56,14 @@ export default function Navbar({ overlay = false }) {
       </div>
 
       <div className="site-nav-right">
-        <button
-          type="button"
-          className="site-nav-cta"
-          onClick={() => navigate('/dashboard?new=1')}
-        >
-          New experiment
-        </button>
+        <div className="site-user-menu">
+          <Link to="/profile" className="site-nav-cta">
+            {user?.display_name || 'Profile'}
+          </Link>
+          <button type="button" className="site-nav-signout" onClick={handleSignOut}>
+            Sign out
+          </button>
+        </div>
 
         <button
           type="button"
@@ -67,7 +78,7 @@ export default function Navbar({ overlay = false }) {
 
       {mobileOpen && (
         <nav className="site-mobile-drawer" aria-label="Mobile navigation">
-          {NAV_LINKS.map((item) => (
+          {links.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -78,13 +89,12 @@ export default function Navbar({ overlay = false }) {
               {item.label}
             </NavLink>
           ))}
-          <Link
-            to="/dashboard?new=1"
-            className="site-mobile-cta"
-            onClick={() => setMobileOpen(false)}
-          >
-            New experiment
-          </Link>
+          <NavLink to="/profile" className="site-mobile-link" onClick={() => setMobileOpen(false)}>
+            Profile
+          </NavLink>
+          <button type="button" className="site-mobile-cta" onClick={handleSignOut} style={{ border: 'none' }}>
+            Sign out
+          </button>
         </nav>
       )}
     </header>

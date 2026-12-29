@@ -6,6 +6,7 @@ the suite fails while an issue is still open and passes once it is closed.
 The API tests run against a throwaway SQLite database and storage directory, so
 the developer's ``automl_lens.db`` / ``backend/storage`` are never touched.
 """
+from conftest import authenticate_test_client
 import asyncio
 import io
 import os
@@ -96,6 +97,7 @@ def client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_audit_regressions_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -135,7 +137,7 @@ def trained(client):
     dataset_id = upload_csv(client, sample_frame(), "audit_trained")
     exp_id = create_experiment(client, dataset_id, name="audit_trained")
     assert client.post(f"/api/experiments/{exp_id}/analyze").status_code == 200
-    resp = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    resp = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert resp.status_code == 200, resp.text
     return dataset_id, exp_id
 
@@ -188,7 +190,7 @@ def test_c6_health_responds_while_training_is_in_flight(client):
     async def run_both():
         await asyncio.gather(
             asyncio.to_thread(
-                client.post, f"/api/experiments/{exp_id}/train?fast_demo=true"
+                client.post, f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true"
             ),
             probe_health(),
         )
@@ -401,7 +403,7 @@ def test_c2_train_detects_problem_type_when_auto(client):
     created = client.get(f"/api/experiments/{exp_id}").json()
     assert not created["problem_type"] or created["problem_type"] == "auto"
 
-    resp = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    resp = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["problem_type"] in ("classification", "regression")

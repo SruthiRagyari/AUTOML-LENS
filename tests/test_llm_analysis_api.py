@@ -4,6 +4,7 @@ Covers: /analyze surfaces honest provider provenance and operation slots;
 /train re-validates stored suggestions, executes only registry-approved
 operations, feeds the engineered features to the model, and predictions keep
 working afterwards. Uses the deterministic fallback provider (no API key)."""
+from conftest import authenticate_test_client
 import io
 import json
 import os
@@ -58,6 +59,7 @@ def client(tmp_path_factory):
     from app.main import app
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_llm_analysis_api_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -104,7 +106,7 @@ def test_analyze_reports_honest_provenance_and_operation_slots(client):
 
 def test_train_without_operations_uses_deterministic_heuristics(client):
     _, exp_id, _ = create_and_analyze(client, "llm_train_exp")
-    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert trained.status_code == 200, trained.text
     body = trained.json()
     assert body["provider_used"] == "Fallback (Deterministic)"
@@ -137,7 +139,7 @@ def test_train_executes_only_registry_validated_operations(client):
     finally:
         db.close()
 
-    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true")
+    trained = client.post(f"/api/experiments/{exp_id}/train?fast_demo=true&wait=true")
     assert trained.status_code == 200, trained.text
     body = trained.json()
 

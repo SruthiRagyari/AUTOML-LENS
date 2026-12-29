@@ -8,6 +8,7 @@ whichever metric happened to be written first.
 These tests pin that ``/results`` now reports the primary metric explicitly,
 with the key actually used, so the UI never has to guess.
 """
+from conftest import authenticate_test_client
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
 
@@ -44,6 +45,7 @@ def client(tmp_path_factory):
 
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_results_enrichment_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():
@@ -67,7 +69,7 @@ def _train(client, name, problem_type, metric, df):
     })
     assert exp.status_code == 200, exp.text
     exp_id = exp.json()["id"]
-    trained = client.post(f"/api/experiments/{exp_id}/train")
+    trained = client.post(f"/api/experiments/{exp_id}/train?wait=true")
     assert trained.status_code == 200, trained.text
     return exp_id
 
