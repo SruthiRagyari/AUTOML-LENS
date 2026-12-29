@@ -136,3 +136,75 @@ def test_real_provider_failure_returns_ai_unavailable_without_fallback(client, m
         events = _parse_sse("".join(stream_resp.iter_text()))
     assert any(e.get("type") == "error" and e.get("error") == "AI unavailable, try again" for e in events)
     assert not any(e.get("type") == "delta" for e in events)
+
+
+def test_search_grounding_helpers_detect_live_queries_and_extract_sources():
+    from types import SimpleNamespace
+    from app.llm.gemini import (
+        _needs_web_search,
+        _extract_grounding_sources,
+        _format_sources_markdown,
+    )
+
+    assert _needs_web_search("What is the weather in Tirupati today?")
+    assert _needs_web_search("latest AI news")
+    assert not _needs_web_search("Write a Python function to reverse a string")
+
+    fake_resp = SimpleNamespace(
+        candidates=[
+            SimpleNamespace(
+                grounding_metadata=SimpleNamespace(
+                    grounding_chunks=[
+                        SimpleNamespace(web=SimpleNamespace(title="IMD Weather", uri="https://mausam.imd.gov.in")),
+                        SimpleNamespace(web=SimpleNamespace(title="IMD Dup", uri="https://mausam.imd.gov.in")),
+                        SimpleNamespace(web=SimpleNamespace(title="Weather.com", uri="https://weather.com")),
+                    ]
+                )
+            )
+        ]
+    )
+    sources = _extract_grounding_sources(fake_resp)
+    assert len(sources) == 2
+    assert sources[0] == {"title": "IMD Weather", "url": "https://mausam.imd.gov.in"}
+    md = _format_sources_markdown(sources)
+    assert "**Sources**" in md
+    assert "[IMD Weather](https://mausam.imd.gov.in)" in md
+
+
+def test_job_queue_get_queue_info_reports_position(tmp_path):
+    from app.core.config import settings
+    from app.core import database as db_mod
+    from app.core.job_queue import get_queue_info, _utcnow
+    from app.core.database import Dataset, Experiment, TrainingJob, User
+
+    saved_db = settings.DATABASE_URL
+    settings.DATABASE_URL = f"sqlite:///{(tmp_path / 'q.db').as_posix()}"
+    db_mod._engine = None
+    db_mod._SessionLocal = None
+    try:
+        db_mod.init_db()
+        db = db_mod.get_session_factory()()
+        try:
+            u = User(email="q@example.com", password_hash="x", display_name="Q")
+            db.add(u)
+            db.flush()
+            d = Dataset(owner_id=u.id, filename="a.csv", original_filename="a.csv", file_path="/tmp/a.csv")
+            db.add(d)
+            db.flush()
+            e1 = Experiment(owner_id=u.id, dataset_id=d.id, name="E1", status="training")
+            e2 = Experiment(owner_id=u.id, dataset_id=d.id, name="E2", status="queued")
+            db.add_all([e1, e2])
+            db.flush()
+            db.add(TrainingJob(owner_id=u.id, experiment_id=e1.id, status="running", created_at=_utcnow()))
+            db.add(TrainingJob(owner_id=u.id, experiment_id=e2.id, status="queued", created_at=_utcnow()))
+            db.commit()
+            info = get_queue_info(db, e2.id)
+            assert info["job_status"] == "queued"
+            assert info["jobs_ahead"] == 1
+            assert info["queue_position"] == 2
+        finally:
+            db.close()
+    finally:
+        settings.DATABASE_URL = saved_db
+        db_mod._engine = None
+        db_mod._SessionLocal = None

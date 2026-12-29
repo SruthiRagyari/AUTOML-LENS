@@ -66,6 +66,7 @@ def _get_llm_manager():
             "LLM_PROVIDER": settings.LLM_PROVIDER,
             "GEMINI_API_KEY": settings.GEMINI_API_KEY,
             "GEMINI_MODEL": settings.GEMINI_MODEL,
+            "GEMINI_SEARCH_GROUNDING": settings.GEMINI_SEARCH_GROUNDING,
             "OPENAI_API_KEY": settings.OPENAI_API_KEY,
             "OPENAI_BASE_URL": settings.OPENAI_BASE_URL,
             "OPENAI_MODEL": settings.OPENAI_MODEL,
@@ -344,7 +345,7 @@ async def chat_stream(
         conv = ChatConversation(
             owner_id=user.id,
             title=_title_from_text(req.message),
-            experiment_id=req.experiment_id if req.experiment_id else None,
+            experiment_id=req.experiment_id if (req.experiment_id and req.context_mode == "project") else None,
         )
         db.add(conv)
         db.commit()

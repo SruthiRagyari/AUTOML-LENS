@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "fallback"
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_SEARCH_GROUNDING: bool = True
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "gpt-4o-mini"

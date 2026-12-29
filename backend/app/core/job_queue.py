@@ -38,7 +38,7 @@ def recover_interrupted_jobs() -> int:
         stale = db.query(TrainingJob).filter(TrainingJob.status == "running").all()
         for job in stale:
             job.status = "failed"
-            job.error_message = "Server restarted while training was running. Please train again."
+            job.error_message = "The server restarted while training was running. Click Retry to run it again."
             job.finished_at = _utcnow()
             exp = db.query(Experiment).filter(Experiment.id == job.experiment_id).first()
             if exp and exp.status == "training":
@@ -48,6 +48,9 @@ def recover_interrupted_jobs() -> int:
         if recovered:
             db.commit()
             logger.warning("Recovered %d interrupted training job(s) after restart.", recovered)
+        queued_count = db.query(TrainingJob).filter(TrainingJob.status == "queued").count()
+        if queued_count:
+            logger.info("Found %d queued training job(s) ready to resume.", queued_count)
     except Exception as exc:
         logger.warning("Could not recover interrupted jobs: %s", exc)
     finally:
@@ -74,7 +77,7 @@ def enqueue_job(
     db.add(job)
     db.commit()
     db.refresh(job)
-    _wake_event.set()
+    wake_worker()
     return job
 
 
@@ -168,7 +171,47 @@ def start_worker() -> None:
             daemon=True,
         )
         _worker_thread.start()
+        _wake_event.set()
         logger.info("Training job queue worker started.")
+
+
+def wake_worker() -> None:
+    """Ensure the worker thread is alive (when a runner is registered) and wake it."""
+    if _runner_fn is not None and (_worker_thread is None or not _worker_thread.is_alive()):
+        start_worker()
+    _wake_event.set()
+
+
+def get_queue_info(db, experiment_id: int) -> dict:
+    """Return real queue position for the latest job of an experiment."""
+    job = (
+        db.query(TrainingJob)
+        .filter(TrainingJob.experiment_id == experiment_id)
+        .order_by(TrainingJob.id.desc())
+        .first()
+    )
+    if not job:
+        return {"job_id": None, "job_status": None, "queue_position": 0, "jobs_ahead": 0, "error_message": None}
+
+    jobs_ahead = 0
+    queue_position = 0
+    if job.status == "queued":
+        running_ahead = db.query(TrainingJob).filter(TrainingJob.status == "running").count()
+        queued_ahead = (
+            db.query(TrainingJob)
+            .filter(TrainingJob.status == "queued", TrainingJob.id < job.id)
+            .count()
+        )
+        jobs_ahead = running_ahead + queued_ahead
+        queue_position = jobs_ahead + 1
+
+    return {
+        "job_id": job.id,
+        "job_status": job.status,
+        "queue_position": queue_position,
+        "jobs_ahead": jobs_ahead,
+        "error_message": job.error_message,
+    }
 
 
 def stop_worker() -> None:

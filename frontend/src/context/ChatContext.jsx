@@ -17,7 +17,7 @@ export function ChatProvider({ children }) {
   const [loadingList, setLoadingList] = useState(false)
   const [streaming, setStreaming] = useState(false)
   const [providerName, setProviderName] = useState('')
-  const [useExperimentContext, setUseExperimentContext] = useState(true)
+  const [useExperimentContext, setUseExperimentContext] = useState(false)
   const [selectedExperimentId, setSelectedExperimentId] = useState('')
   const abortRef = useRef(null)
 

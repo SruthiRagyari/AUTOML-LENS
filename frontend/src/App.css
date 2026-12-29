@@ -1224,10 +1224,10 @@ tr:hover td {
 /* Floating Chat Window styling */
 .floating-chat-window {
   position: fixed;
-  bottom: 96px;
-  right: 28px;
-  width: 380px;
-  height: 520px;
+  bottom: 92px;
+  right: 24px;
+  width: min(480px, calc(100vw - 28px));
+  height: min(680px, calc(100vh - 110px));
   background: #141414;
   border: 1px solid rgba(229, 9, 20, 0.35);
   border-radius: var(--radius-md);

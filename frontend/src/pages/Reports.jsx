@@ -45,7 +45,6 @@ export default function Reports() {
   return (
     <div className="page-container">
       <div className="netflix-hero-banner" style={{ padding: '40px 36px', marginBottom: '32px' }}>
-        <div className="hero-pill-badge">Reports & Artifacts</div>
         <h1 className="hero-title" style={{ fontSize: '36px' }}>Reports & Benchmarks</h1>
         <p className="hero-desc" style={{ fontSize: '16px', maxWidth: '650px' }}>
           Explore the standalone multi-seed benchmark report comparing deterministic

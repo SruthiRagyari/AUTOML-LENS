@@ -10,9 +10,8 @@ import {
   FiSquare,
   FiX,
 } from 'react-icons/fi'
-import ReactMarkdown from 'react-markdown'
 import { useChat } from '../../context/ChatContext'
-import CodeBlock from './CodeBlock'
+import MarkdownMessage from './MarkdownMessage'
 
 export default function FloatingAssistant() {
   const location = useLocation()
@@ -145,7 +144,7 @@ export default function FloatingAssistant() {
 
           <div className="floating-chat-messages">
             {messages.length === 0 && (
-              <p className="floating-empty">Ask anything or about your experiments.</p>
+              <p className="floating-empty">Ask anything — coding, everyday questions, or your models.</p>
             )}
             {messages.map((m, idx) => (
               <div key={m.id || idx} className={`message-row ${m.role}`}>
@@ -153,25 +152,7 @@ export default function FloatingAssistant() {
                   {m.role === 'assistant' ? (
                     m.content ? (
                       <>
-                        <ReactMarkdown
-                          components={{
-                            code({ inline, className, children, ...props }) {
-                              const match = /language-(\w+)/.exec(className || '')
-                              return !inline ? (
-                                <CodeBlock
-                                  code={String(children).replace(/\n$/, '')}
-                                  language={match ? match[1] : ''}
-                                />
-                              ) : (
-                                <code className="inline-code" {...props}>
-                                  {children}
-                                </code>
-                              )
-                            },
-                          }}
-                        >
-                          {m.content}
-                        </ReactMarkdown>
+                        <MarkdownMessage content={m.content} />
                         {!streaming && (
                           <button
                             type="button"

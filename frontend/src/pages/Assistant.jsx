@@ -12,41 +12,16 @@ import {
   FiTrash2,
   FiX,
 } from 'react-icons/fi'
-import ReactMarkdown from 'react-markdown'
 import { api } from '../services/api'
 import { useChat } from '../context/ChatContext'
-import CodeBlock from '../components/Common/CodeBlock'
+import MarkdownMessage from '../components/Common/MarkdownMessage'
 
 const QUICK_PROMPTS = [
-  'Explain overfitting in simple terms',
+  'Weather in Tirupati',
   'Write a Python function to check palindromes',
-  'Compare Random Forest and Gradient Boosting',
-  'Summarize how cross-validation prevents leakage',
+  'Explain how Wi-Fi works in simple words',
+  'Give me 3 quick dinner ideas',
 ]
-
-function MarkdownMessage({ content }) {
-  return (
-    <ReactMarkdown
-      components={{
-        code({ inline, className, children, ...props }) {
-          const match = /language-(\w+)/.exec(className || '')
-          return !inline ? (
-            <CodeBlock
-              code={String(children).replace(/\n$/, '')}
-              language={match ? match[1] : ''}
-            />
-          ) : (
-            <code className="inline-code" {...props}>
-              {children}
-            </code>
-          )
-        },
-      }}
-    >
-      {content}
-    </ReactMarkdown>
-  )
-}
 
 export default function Assistant() {
   const {
@@ -98,9 +73,8 @@ export default function Assistant() {
   useEffect(() => {
     if (routeExpId) {
       setSelectedExperimentId(routeExpId)
-      setUseExperimentContext(true)
     }
-  }, [routeExpId, setSelectedExperimentId, setUseExperimentContext])
+  }, [routeExpId, setSelectedExperimentId])
 
 
   useEffect(() => {
@@ -306,7 +280,7 @@ export default function Assistant() {
                 checked={useExperimentContext}
                 onChange={(e) => setUseExperimentContext(e.target.checked)}
               />
-              <span>Experiment context</span>
+              <span>Include experiment</span>
             </label>
             {useExperimentContext && (
               <select
@@ -334,7 +308,7 @@ export default function Assistant() {
           {messages.length === 0 ? (
             <div className="chatgpt-empty">
               <h2>Ask anything</h2>
-              <p>General questions, code, explanations, or context from your experiments.</p>
+              <p>Ask about everyday topics, coding, learning, or turn on Include experiment when you want to discuss a run.</p>
               <div className="chatgpt-prompt-grid">
                 {QUICK_PROMPTS.map((prompt) => (
                   <button

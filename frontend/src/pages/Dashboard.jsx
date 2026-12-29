@@ -319,9 +319,6 @@ export default function Dashboard() {
       {/* Featured Netflix Hero Banner */}
       {latestCompleted ? (
         <div className="netflix-hero-banner" style={{ marginBottom: '36px' }}>
-          <div className="hero-pill-badge">
-            <FiCheckCircle /> Top Performing Experiment
-          </div>
           <h1 className="hero-title">{latestCompleted.name || `Experiment #${latestCompleted.id}`}</h1>
           <p className="hero-desc">
             Evaluated on <strong>{datasetsById[latestCompleted.dataset_id]?.original_filename || 'Tabular Data'}</strong> · Target: <strong>{latestCompleted.target_column}</strong> ({latestCompleted.problem_type})
@@ -332,7 +329,7 @@ export default function Dashboard() {
               className="btn-netflix-primary"
               onClick={() => navigate(`/experiment/${latestCompleted.id}`)}
             >
-              <FiPlay /> View Experiment & Results
+              <FiPlay /> View results
             </button>
             <button
               className="btn-netflix-secondary"
@@ -344,11 +341,9 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="netflix-hero-banner" style={{ marginBottom: '36px' }}>
-          <div className="hero-pill-badge">AutoML-Lens Studio</div>
           <h1 className="hero-title">Start Machine Learning</h1>
           <p className="hero-desc">
-            Launch end-to-end automated machine learning with LLM-guided pipeline planning,
-            hyperparameter optimization, and explainable AI.
+            Upload a CSV, pick a target column, train models, and make predictions.
           </p>
           <div className="hero-actions">
             <button

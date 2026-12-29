@@ -59,13 +59,12 @@ export default function Predictions() {
     setBatchResult(null)
     try {
       const res = await api.getInputSchema(expId)
-      setSchema(res.data)
+      const fields = res.data?.fields || res.data?.features || []
+      setSchema({ ...res.data, features: fields })
       const initial = {}
-      if (res.data?.features) {
-        res.data.features.forEach((f) => {
-          initial[f.name] = f.type === 'numeric' ? '0' : ''
-        })
-      }
+      fields.forEach((f) => {
+        initial[f.name] = ['number', 'numeric'].includes(f.type) ? (f.sample_values?.[0] ?? '') : ''
+      })
       setFeatureInputs(initial)
     } catch (err) {
       console.error('Failed to load schema:', err)
@@ -90,7 +89,7 @@ export default function Predictions() {
     if (schema?.features) {
       schema.features.forEach((f) => {
         const val = featureInputs[f.name]
-        if (f.type === 'numeric') {
+        if (['number', 'numeric'].includes(f.type)) {
           payload[f.name] = val === '' ? 0 : Number(val)
         } else {
           payload[f.name] = val || ''
@@ -139,8 +138,7 @@ export default function Predictions() {
   return (
     <div className="page-container">
       <div className="netflix-hero-banner" style={{ padding: '40px 36px', marginBottom: '32px' }}>
-        <div className="hero-pill-badge">Inference & Serving</div>
-        <h1 className="hero-title" style={{ fontSize: '36px' }}>Model Prediction Hub</h1>
+        <h1 className="hero-title" style={{ fontSize: '36px' }}>Predictions</h1>
         <p className="hero-desc" style={{ fontSize: '16px', maxWidth: '650px' }}>
           Execute real-time single record inference or batch CSV scoring using any trained and persisted
           AutoML model bundle.
@@ -218,7 +216,7 @@ export default function Predictions() {
                         <span style={{ fontSize: '10px', color: 'var(--text-muted)', marginLeft: '4px' }}>({feat.type})</span>
                       </label>
                       <input
-                        type={feat.type === 'numeric' ? 'number' : 'text'}
+                        type={['number', 'numeric'].includes(feat.type) ? 'number' : 'text'}
                         step="any"
                         className="netflix-input"
                         value={featureInputs[feat.name] ?? ''}

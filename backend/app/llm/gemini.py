@@ -1,6 +1,8 @@
 """Google Gemini LLM provider using the official google-genai SDK."""
+import asyncio
 import json
 import logging
+import re
 from typing import Any, AsyncIterator, Optional
 
 from app.llm.base import LLMProvider, DatasetAnalysisResult
@@ -10,13 +12,95 @@ from app.services.pipeline_planner import AutoMLPipelinePlan, PipelinePlanValida
 logger = logging.getLogger(__name__)
 
 GENERAL_SYSTEM_INSTRUCTION = (
-    "You are a helpful, accurate, general-purpose AI assistant built into AutoML-Lens. "
-    "Answer questions on any normal topic - programming, science, math, writing, learning, "
-    "everyday life, data science, and machine learning. "
-    "When AutoML-Lens experiment context is provided, reference only the real numbers and "
-    "fields from that context and never invent metrics. "
-    "Format responses cleanly in Markdown using fenced code blocks with language tags for code."
+    "You are a helpful, friendly, general-purpose AI assistant. "
+    "Answer questions on any normal topic - everyday life, weather, news, science, math, "
+    "writing, learning, coding, data science, and machine learning. "
+    "Do NOT mention AutoML-Lens, datasets, or the user's experiments unless experiment context "
+    "is explicitly provided below or the user asks about them. "
+    "When experiment context IS provided, use only the real numbers and fields from that context "
+    "and never invent metrics. "
+    "Format responses cleanly in Markdown. Use inline backticks for short names or expressions, "
+    "and fenced code blocks with language tags only for multi-line code examples."
 )
+
+LIVE_SEARCH_PATTERN = re.compile(
+    r"\b("
+    r"weather|forecast|temperature|humidity|rain|monsoon|cyclone|storm|"
+    r"news|headline|headlines|breaking|"
+    r"today|tonight|yesterday|tomorrow|right now|currently|current|"
+    r"latest|recent|live|update|updates|"
+    r"stock price|share price|sensex|nifty|bitcoin|crypto|exchange rate|"
+    r"score|match|who won|election|result|results|"
+    r"price of|gold rate|petrol price|diesel price|release date"
+    r")\b",
+    re.IGNORECASE,
+)
+
+SEARCH_UNAVAILABLE_NOTE = (
+    "> Live web search is not active on the current Gemini API plan "
+    "(Google Search grounding requires Paid Tier billing). "
+    "I cannot verify real-time facts like today's weather or breaking news.\n\n"
+)
+
+
+def _is_transient_server_error(exc: Exception) -> bool:
+    msg = f"{type(exc).__name__} {exc}".upper()
+    return any(tok in msg for tok in ("503", "UNAVAILABLE", "DEADLINE_EXCEEDED", "500", "INTERNAL"))
+
+
+def _needs_web_search(message: str) -> bool:
+    return bool(LIVE_SEARCH_PATTERN.search(message or ""))
+
+
+def _is_grounding_quota_or_tool_error(exc: Exception) -> bool:
+    msg = f"{type(exc).__name__} {exc}".upper()
+    return any(
+        token in msg
+        for token in (
+            "RESOURCE_EXHAUSTED",
+            "429",
+            "FAILED_PRECONDITION",
+            "GROUNDING",
+            "GOOGLE_SEARCH",
+            "TOOL",
+            "BILLING",
+            "QUOTA",
+            "PERMISSION_DENIED",
+        )
+    )
+
+
+def _extract_grounding_sources(obj: Any) -> list[dict[str, str]]:
+    """Extract deduplicated web source links from Gemini grounding_metadata."""
+    sources: list[dict[str, str]] = []
+    seen: set[str] = set()
+    candidates = getattr(obj, "candidates", None) or []
+    for cand in candidates:
+        gm = getattr(cand, "grounding_metadata", None)
+        if not gm:
+            continue
+        chunks = getattr(gm, "grounding_chunks", None) or []
+        for ch in chunks:
+            web = getattr(ch, "web", None)
+            if not web:
+                continue
+            uri = (getattr(web, "uri", None) or "").strip()
+            if not uri or uri in seen:
+                continue
+            title = (getattr(web, "title", None) or uri).strip()
+            seen.add(uri)
+            sources.append({"title": title, "url": uri})
+    return sources
+
+
+def _format_sources_markdown(sources: list[dict[str, str]]) -> str:
+    if not sources:
+        return ""
+    lines = ["", "", "**Sources**"]
+    for src in sources[:6]:
+        title = src["title"].replace("[", "(").replace("]", ")")
+        lines.append(f"- [{title}]({src['url']})")
+    return "\n".join(lines)
 
 
 def _dedupe_and_normalize_history(
@@ -75,9 +159,15 @@ def _build_system_instruction(
 class GeminiProvider(LLMProvider):
     """LLM provider using the official Google GenAI SDK (google-genai)."""
 
-    def __init__(self, api_key: str, model_name: str = "gemini-3.5-flash-lite"):
+    def __init__(
+        self,
+        api_key: str,
+        model_name: str = "gemini-3.5-flash-lite",
+        enable_search_grounding: bool = True,
+    ):
         self.api_key = api_key
         self.model_name = model_name
+        self.enable_search_grounding = enable_search_grounding
         self._available: Optional[bool] = None
         self.client = None
         self._types = None
@@ -118,141 +208,68 @@ class GeminiProvider(LLMProvider):
     def _parse_json_response(self, text: str) -> dict:
         """Extract JSON from potentially markdown-wrapped response."""
         text = (text or "").strip()
-        if text.startswith("```json"):
-            text = text[7:]
-        elif text.startswith("```"):
-            text = text[3:]
-        if text.endswith("```"):
-            text = text[:-3]
-        return json.loads(text.strip())
+        if text.startswith("```"):
+            lines = text.split("\n")
+            lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            text = "\n".join(lines).strip()
+        start = text.find("{")
+        end = text.rfind("}") + 1
+        if start >= 0 and end > start:
+            text = text[start:end]
+        return json.loads(text)
 
-    def _build_analysis_prompt(self, dataset_context: dict) -> str:
-        """Build the analysis prompt from the compact description when available."""
-        description_text = dataset_context.get("description_text")
-        if not description_text:
-            description_text = (
-                "Dataset Context:\n"
-                f"- Shape: {dataset_context.get('shape')}\n"
-                f"- Columns: {dataset_context.get('columns')}\n"
-                f"- Data Types: {json.dumps(dataset_context.get('dtypes', {}))}\n"
-                f"- Missing Percentages: {json.dumps(dataset_context.get('missing_percentages', {}))}\n"
-                f"- Unique Value Counts: {json.dumps(dataset_context.get('unique_counts', {}))}\n"
-                f"- Target Column: {dataset_context.get('target_column', 'unknown')}\n"
-                f"- Target Statistics: {json.dumps(dataset_context.get('target_stats', {}))}\n"
-                f"- Sample Rows: {json.dumps(dataset_context.get('sample_rows', []))}\n"
-                f"- Task Description: {dataset_context.get('task_description', 'Not provided')}"
-            )
-        catalog = json.dumps(
-            dataset_context.get("feature_operation_catalog") or {}, default=str
-        )
-        clf_models = ", ".join(
-            m["name"] for m in get_model_catalog("classification"))
-        reg_models = ", ".join(
-            m["name"] for m in get_model_catalog("regression"))
-        return f"""You are an expert data scientist. Analyze this dataset and return ONLY a valid JSON object.
+    def _build_analysis_prompt(self, ctx: dict) -> str:
+        """Build structured prompt for LLM dataset analysis."""
+        catalog = get_model_catalog()
+        return f"""You are an expert AutoML system. Analyze this dataset profile and recommend an ML pipeline.
 
-{description_text}
+Dataset Profile:
+- Name: {ctx.get('filename', 'unknown')}
+- Rows: {ctx.get('rows', 0)}, Columns: {ctx.get('columns', 0)}
+- Target Column: {ctx.get('target_column', 'not specified')}
+- Problem Type Hint: {ctx.get('problem_type', 'auto')}
+- Task Description: {ctx.get('task_description', 'none')}
+- Missing Values: {ctx.get('total_missing_percentage', 0)}%
+- Duplicates: {ctx.get('duplicate_percentage', 0)}%
+- Column Types: {json.dumps(ctx.get('column_type_summary', {}))}
+- Data Warnings: {json.dumps(ctx.get('warnings', []))}
 
-Return this exact JSON structure (no markdown fences, no extra text). Never invent numbers or statistics; if you cannot justify a confidence value, use null for it.
+Columns (up to 30):
+{json.dumps(ctx.get('column_profiles', [])[:30], indent=2, default=str)}
+
+Available Classification Models: {json.dumps([m['name'] for m in catalog['classification']])}
+Available Regression Models: {json.dumps([m['name'] for m in catalog['regression']])}
+
+IMPORTANT: Return ONLY a valid JSON object with these exact keys:
 {{
-    "problem_type": "classification" or "regression",
-    "target_column": "column_name",
-    "reasoning": "Detailed explanation of your analysis",
-    "problem_understanding": "1-2 sentences describing the task and what success looks like",
-    "preprocessing": [{{"column": "col", "action": "action", "reason": "why"}}],
-    "feature_engineering": [{{"name": "feature", "description": "what", "type": "type"}}],
-    "suggested_operations": [{{"column": "col", "operation": "operation_name", "params": {{}}, "reason": "why"}}],
-    "model_recommendations": [{{"model_id": "registry_model_name", "reason": "why this model fits", "suitability": "fit for this dataset", "strengths": "expected strengths", "limitations": "expected limitations"}}],
-    "useful_feature_candidates": ["column_with_signal"],
-    "potentially_irrelevant_columns": ["redundant_or_noisy_column"],
-    "leakage_warnings": ["risk_of_target_leakage"],
-    "modelling_considerations": ["class_imbalance", "small_sample", "scaling_needed"],
-    "candidate_models": ["model_name_1", "model_name_2"],
-    "recommended_metric": "metric_name",
-    "optimization_strategy": "optuna",
-    "warnings": ["warning1"],
-    "confidence": null or a number between 0 and 1 you can justify
-}}
+  "problem_type": "classification" or "regression",
+  "target_column": "exact column name",
+  "reasoning": "clear explanation",
+  "problem_understanding": "brief summary",
+  "preprocessing": [{{"step": "name", "description": "why"}}],
+  "feature_engineering": [{{"name": "feature", "description": "why", "type": "derived"}}],
+  "suggested_operations": [],
+  "candidate_models": ["model_name_1", "model_name_2", "model_name_3"],
+  "model_recommendations": [],
+  "recommended_metric": "f1_weighted" or "accuracy" or "roc_auc" or "r2" or "neg_root_mean_squared_error",
+  "optimization_strategy": "Optuna TPE with CV",
+  "warnings": [],
+  "useful_feature_candidates": [],
+  "potentially_irrelevant_columns": [],
+  "leakage_warnings": [],
+  "modelling_considerations": []
+}}"""
 
-Feature-engineering rules (hard requirements):
-- "suggested_operations" may ONLY use operation names allowed for each column in this per-column catalog: {catalog}
-- Never suggest an operation for the target column; the label is never an input.
-- Entry shape: {{"column": "...", "operation": "...", "params": {{}}, "reason": "..."}}. "interaction" requires params.with_column (a numeric column); "rare_category_grouping" accepts params.threshold (0-0.5) and params.group_label.
-- Do not write code. The pipeline validates every entry against a fixed operation registry and executes only what passes; rejected entries are reported back, so stay within the catalog.
-- Prefer at most 12 operations, only where they plausibly add signal.
-Model-selection rules (hard requirements):
-- "model_recommendations" and "candidate_models" may ONLY use model_id values from the registry lists below, and only models compatible with this problem type. Recommend 2-6 models ordered by expected suitability.
-- Never invent model names and never write Python or model code; the pipeline validates every model_id against the registry and reports rejections.
+    def _build_pipeline_plan_prompt(self, ctx: dict) -> str:
+        """Build structured prompt for registry-validated AutoML pipeline planning."""
+        return f"""You are an expert AutoML pipeline architect. Produce a structured JSON AutoMLPipelinePlan.
 
-Available model names (registry-validated - use ONLY these): classification: {clf_models} | regression: {reg_models}
+Dataset:
+{json.dumps(ctx, indent=2, default=str)}
 
-Available classification metrics: accuracy, f1_weighted, precision_weighted, recall_weighted, balanced_accuracy, roc_auc
-Available regression metrics: r2, neg_mean_squared_error, neg_mean_absolute_error, neg_root_mean_squared_error"""
-
-    def _build_pipeline_plan_prompt(self, dataset_context: dict) -> str:
-        """Build the structured pipeline planning prompt."""
-        description_text = dataset_context.get("description_text")
-        if not description_text:
-            description_text = (
-                "Dataset Context:\n"
-                f"- Shape: {dataset_context.get('shape')}\n"
-                f"- Columns: {dataset_context.get('columns')}\n"
-                f"- Data Types: {json.dumps(dataset_context.get('dtypes', {}))}\n"
-                f"- Missing Percentages: {json.dumps(dataset_context.get('missing_percentages', {}))}\n"
-                f"- Unique Value Counts: {json.dumps(dataset_context.get('unique_counts', {}))}\n"
-                f"- Target Column: {dataset_context.get('target_column', 'unknown')}\n"
-                f"- Target Statistics: {json.dumps(dataset_context.get('target_stats', {}))}\n"
-                f"- Sample Rows: {json.dumps(dataset_context.get('sample_rows', []))}\n"
-                f"- Task Description: {dataset_context.get('task_description', 'Not provided')}"
-            )
-        catalog = json.dumps(
-            dataset_context.get("feature_operation_catalog") or {}, default=str
-        )
-        clf_models = ", ".join(m["name"] for m in get_model_catalog("classification"))
-        reg_models = ", ".join(m["name"] for m in get_model_catalog("regression"))
-        target_col = dataset_context.get("target_column", "target")
-
-        return f"""You are an expert AutoML architect. Design a structured AutoML Pipeline Plan for this dataset.
-Return ONLY a valid JSON object (no markdown fences, no text outside JSON).
-
-{description_text}
-
-Required JSON structure:
-{{
-    "problem_type": "classification" or "regression",
-    "target_column": "{target_col}",
-    "primary_metric": "f1_weighted" or "neg_root_mean_squared_error",
-    "preprocessing_strategy": {{
-        "numeric_imputation": "median",
-        "categorical_imputation": "most_frequent",
-        "scaling": "standard",
-        "max_categories": 20
-    }},
-    "feature_operations": [
-        {{"column": "col_name", "operation": "op_name", "params": {{}}, "reason": "why"}}
-    ],
-    "candidate_models": ["model_1", "model_2", "model_3"],
-    "hyperparameter_strategy": {{
-        "n_trials": 20,
-        "n_folds": 5,
-        "mode": "automl"
-    }},
-    "ensemble_strategy": {{
-        "enabled": true,
-        "strategies": ["weighted_average", "soft_voting", "stacking"]
-    }},
-    "rationale": "High-level architectural rationale for this plan"
-}}
-
-REGISTRY CONSTRAINTS:
-1. NEVER generate Python code. The pipeline will strictly reject arbitrary code.
-2. "candidate_models" MUST only be chosen from:
-   Classification: {clf_models}
-   Regression: {reg_models}
-3. "feature_operations" MUST only use allowed operations from this catalog: {catalog}.
-   NEVER propose an operation on the target column ('{target_col}').
-4. Valid classification metrics: accuracy, f1_weighted, precision_weighted, recall_weighted, balanced_accuracy, roc_auc
-   Valid regression metrics: r2, neg_mean_squared_error, neg_mean_absolute_error, neg_root_mean_squared_error"""
+Return ONLY valid JSON."""
 
     async def _generate_text(self, prompt: str) -> str:
         response = await self.client.aio.models.generate_content(
@@ -323,6 +340,8 @@ Keep it concise (3-5 paragraphs)."""
         experiment_context: Optional[dict],
         history: Optional[list],
         context_mode: str,
+        use_search: bool = False,
+        extra_instruction: str = "",
     ) -> dict[str, Any]:
         types = self._types
         turns = _dedupe_and_normalize_history(history, message)
@@ -333,22 +352,66 @@ Keep it concise (3-5 paragraphs)."""
             )
             for turn in turns
         ]
-        config = types.GenerateContentConfig(
-            system_instruction=_build_system_instruction(experiment_context, context_mode),
-            temperature=0.7,
-        )
+        sys_inst = _build_system_instruction(experiment_context, context_mode)
+        if extra_instruction:
+            sys_inst += "\n\n" + extra_instruction
+        config_kwargs: dict[str, Any] = {
+            "system_instruction": sys_inst,
+            "temperature": 0.7,
+        }
+        if use_search:
+            config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+        config = types.GenerateContentConfig(**config_kwargs)
         return {
             "model": self.model_name,
             "history": gemini_history or None,
             "config": config,
         }
 
+    def _should_use_search(self, message: str, context_mode: str) -> bool:
+        return bool(
+            self.enable_search_grounding
+            and context_mode != "project"
+            and _needs_web_search(message)
+        )
+
     async def chat(self, message: str, experiment_context: Optional[dict] = None,
                    history: Optional[list] = None, context_mode: str = "general", **kwargs) -> str:
         if not self.client or not self._types:
             raise RuntimeError("Gemini client not initialized")
 
-        args = self._build_chat_session_args(message, experiment_context, history, context_mode)
+        use_search = self._should_use_search(message, context_mode)
+        if use_search:
+            try:
+                args = self._build_chat_session_args(
+                    message, experiment_context, history, context_mode, use_search=True
+                )
+                chat_session = self.client.aio.chats.create(**args)
+                response = await chat_session.send_message(message)
+                text = response.text or ""
+                sources = _extract_grounding_sources(response)
+                return text + _format_sources_markdown(sources)
+            except Exception as exc:
+                if not _is_grounding_quota_or_tool_error(exc):
+                    raise
+                logger.warning("Gemini Google Search grounding unavailable (%s); falling back without search.", type(exc).__name__)
+                args = self._build_chat_session_args(
+                    message,
+                    experiment_context,
+                    history,
+                    context_mode,
+                    use_search=False,
+                    extra_instruction=(
+                        "Live web search is unavailable right now. Do NOT guess or invent current weather, "
+                        "live news, or real-time numbers. Briefly tell the user you cannot fetch live data "
+                        "and point them to a helpful general source (like IMD/weather.com for weather)."
+                    ),
+                )
+                chat_session = self.client.aio.chats.create(**args)
+                response = await chat_session.send_message(message)
+                return SEARCH_UNAVAILABLE_NOTE + (response.text or "")
+
+        args = self._build_chat_session_args(message, experiment_context, history, context_mode, use_search=False)
         chat_session = self.client.aio.chats.create(**args)
         response = await chat_session.send_message(message)
         return response.text or ""
@@ -359,9 +422,66 @@ Keep it concise (3-5 paragraphs)."""
         if not self.client or not self._types:
             raise RuntimeError("Gemini client not initialized")
 
-        args = self._build_chat_session_args(message, experiment_context, history, context_mode)
-        chat_session = self.client.aio.chats.create(**args)
-        stream = await chat_session.send_message_stream(message)
-        async for chunk in stream:
-            if chunk.text:
-                yield chunk.text
+        use_search = self._should_use_search(message, context_mode)
+        if use_search:
+            emitted_any = False
+            sources: list[dict[str, str]] = []
+            seen_urls: set[str] = set()
+            try:
+                args = self._build_chat_session_args(
+                    message, experiment_context, history, context_mode, use_search=True
+                )
+                chat_session = self.client.aio.chats.create(**args)
+                stream = await chat_session.send_message_stream(message)
+                async for chunk in stream:
+                    for src in _extract_grounding_sources(chunk):
+                        if src["url"] not in seen_urls:
+                            seen_urls.add(src["url"])
+                            sources.append(src)
+                    if chunk.text:
+                        emitted_any = True
+                        yield chunk.text
+                if sources:
+                    yield _format_sources_markdown(sources)
+                return
+            except Exception as exc:
+                if emitted_any or not _is_grounding_quota_or_tool_error(exc):
+                    raise
+                logger.warning("Gemini Google Search grounding unavailable (%s); falling back without search.", type(exc).__name__)
+                yield SEARCH_UNAVAILABLE_NOTE
+                args = self._build_chat_session_args(
+                    message,
+                    experiment_context,
+                    history,
+                    context_mode,
+                    use_search=False,
+                    extra_instruction=(
+                        "Live web search is unavailable right now. Do NOT guess or invent current weather, "
+                        "live news, or real-time numbers. Briefly tell the user you cannot fetch live data "
+                        "and point them to a helpful general source (like IMD/weather.com for weather)."
+                    ),
+                )
+                chat_session = self.client.aio.chats.create(**args)
+                stream = await chat_session.send_message_stream(message)
+                async for chunk in stream:
+                    if chunk.text:
+                        yield chunk.text
+                return
+
+        for attempt in range(2):
+            emitted = False
+            try:
+                args = self._build_chat_session_args(message, experiment_context, history, context_mode, use_search=False)
+                chat_session = self.client.aio.chats.create(**args)
+                stream = await chat_session.send_message_stream(message)
+                async for chunk in stream:
+                    if chunk.text:
+                        emitted = True
+                        yield chunk.text
+                return
+            except Exception as exc:
+                if attempt == 0 and not emitted and _is_transient_server_error(exc):
+                    logger.warning("Gemini temporary %s; retrying once...", type(exc).__name__)
+                    await asyncio.sleep(1.0)
+                    continue
+                raise

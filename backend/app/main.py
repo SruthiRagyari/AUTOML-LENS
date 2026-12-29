@@ -65,6 +65,7 @@ async def lifespan(app: FastAPI):
         "LLM_PROVIDER": settings.LLM_PROVIDER,
         "GEMINI_API_KEY": settings.GEMINI_API_KEY,
         "GEMINI_MODEL": settings.GEMINI_MODEL,
+        "GEMINI_SEARCH_GROUNDING": settings.GEMINI_SEARCH_GROUNDING,
         "OPENAI_API_KEY": settings.OPENAI_API_KEY,
         "OPENAI_BASE_URL": settings.OPENAI_BASE_URL,
         "OPENAI_MODEL": settings.OPENAI_MODEL,

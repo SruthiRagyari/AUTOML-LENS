@@ -24,7 +24,7 @@ from app.core.auth import (
     require_user,
 )
 from app.core.database import ModelArtifact, Report, TrainingJob, User
-from app.core.job_queue import enqueue_job, job_to_dict, set_job_runner
+from app.core.job_queue import enqueue_job, get_queue_info, job_to_dict, set_job_runner, wake_worker
 from app.core.storage import delete_experiment_artifacts, delete_file_safe
 from app.services.profiler import DatasetProfiler
 from app.services.preprocessor import PreprocessingEngine
@@ -304,7 +304,11 @@ def _persist_progress(exp_id: int, snapshot: dict) -> None:
                 pass
 
 
-def _exp_to_progress_response(exp: Experiment, live: Optional[TrainingProgress]) -> dict:
+def _exp_to_progress_response(
+    exp: Experiment,
+    live: Optional[TrainingProgress],
+    db: Optional[Session] = None,
+) -> dict:
     """Progress payload: the live tracker when this process owns the run,
     otherwise the last persisted snapshot (e.g. after a restart)."""
     snapshot = None
@@ -318,13 +322,16 @@ def _exp_to_progress_response(exp: Experiment, live: Optional[TrainingProgress])
             source = "persisted"
         except (TypeError, ValueError):
             snapshot = None
-    return {
+    payload = {
         "experiment_id": exp.id,
         "experiment_status": exp.status,
         "source": source,
         "progress": snapshot,
         "error_message": exp.error_message,
     }
+    if db is not None:
+        payload["queue"] = get_queue_info(db, exp.id)
+    return payload
 
 
 @router.post("")
@@ -652,7 +659,7 @@ async def get_experiment_job(
         .order_by(TrainingJob.id.desc())
         .first()
     )
-    return {"experiment_id": exp_id, "experiment_status": exp.status, "job": job_to_dict(job)}
+    return {"experiment_id": exp_id, "experiment_status": exp.status, "job": job_to_dict(job), "queue": get_queue_info(db, exp_id)}
 
 
 def _run_training_job_sync(exp_id: int, fast_demo: bool, seed: Optional[int]) -> None:
@@ -696,6 +703,8 @@ async def train_experiment(
         .first()
     )
     if active_job:
+        if active_job.status == "queued":
+            wake_worker()
         raise HTTPException(409, "A training job for this experiment is already queued or running.")
 
     check_and_increment_usage(db, user, "train")
@@ -731,6 +740,7 @@ async def _execute_training(
 
     try:
         exp.status = "training"
+        exp.error_message = None
         db.commit()
 
         # Profile
@@ -1327,7 +1337,7 @@ async def get_training_progress(exp_id: int, user: User = Depends(require_user),
     exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
-    return _exp_to_progress_response(exp, training_progress.get(exp_id))
+    return _exp_to_progress_response(exp, training_progress.get(exp_id), db=db)
 
 
 @router.get("/{exp_id}/status")

@@ -29,7 +29,12 @@ class LLMManager:
             key = self.config.get("GEMINI_API_KEY", "")
             model = self.config.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
             if key:
-                provider = GeminiProvider(api_key=key, model_name=model)
+                enable_search = bool(self.config.get("GEMINI_SEARCH_GROUNDING", True))
+                provider = GeminiProvider(
+                    api_key=key,
+                    model_name=model,
+                    enable_search_grounding=enable_search,
+                )
                 if provider.is_available():
                     return provider
                 logger.warning("Gemini API key provided but not available.")
