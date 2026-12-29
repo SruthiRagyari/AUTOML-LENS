@@ -88,7 +88,7 @@ def test_file_above_configured_limit_rejected(client):
         # Create payload larger than 1 MB (1 MB + 1024 bytes)
         oversized = b"a,b\n" + b"1,2\n" * ((limit_bytes // 4) + 10)
         r = client.post("/api/datasets/upload", files={"file": ("big.csv", oversized, "text/csv")})
-        assert r.status_code in (400, 404, 413)
+        assert r.status_code == 400
         detail = r.json()["detail"]
         assert "Dataset exceeds the maximum allowed size of 1 MB." in detail
     finally:

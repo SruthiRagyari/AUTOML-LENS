@@ -575,17 +575,30 @@ def test_benchmark_results_do_not_modify_production_db_or_storage(sample_clf_dat
 
 
 # 15. Benchmark API endpoints integration
-def test_benchmark_api_endpoints():
+def test_benchmark_api_endpoints(tmp_path):
     """Verify /api/experiments/benchmarks/summary and /report endpoints return valid responses."""
-    client = TestClient(app)
-    
-    authenticate_test_client(client, 'test_final_evaluation_py@example.com')
-    res_summary = client.get("/api/experiments/benchmarks/summary")
-    assert res_summary.status_code == 200
-    data = res_summary.json()
-    assert "datasets" in data
-    
-    res_report = client.get("/api/experiments/benchmarks/report")
-    assert res_report.status_code == 200
-    assert "text/html" in res_report.headers["content-type"]
-    assert "<!DOCTYPE html>" in res_report.text
+    from app.core import database as database_module
+
+    saved_db = settings.DATABASE_URL
+    saved_storage = settings.STORAGE_PATH
+    settings.DATABASE_URL = f"sqlite:///{(tmp_path / 'final_eval_api.db').as_posix()}"
+    settings.STORAGE_PATH = str(tmp_path)
+    database_module._engine = None
+    database_module._SessionLocal = None
+    try:
+        with TestClient(app) as client:
+            authenticate_test_client(client, 'test_final_evaluation_py@example.com')
+            res_summary = client.get("/api/experiments/benchmarks/summary")
+            assert res_summary.status_code == 200
+            data = res_summary.json()
+            assert "datasets" in data
+
+            res_report = client.get("/api/experiments/benchmarks/report")
+            assert res_report.status_code == 200
+            assert "text/html" in res_report.headers["content-type"]
+            assert "<!DOCTYPE html>" in res_report.text
+    finally:
+        settings.DATABASE_URL = saved_db
+        settings.STORAGE_PATH = saved_storage
+        database_module._engine = None
+        database_module._SessionLocal = None

@@ -77,6 +77,10 @@ export default function Dashboard() {
     const params = new URLSearchParams(location.search)
     if (params.get('new') === '1') {
       setShowForm(true)
+      const preselectId = params.get('dataset_id')
+      if (preselectId) {
+        selectExistingDataset(Number(preselectId))
+      }
     }
   }, [location.search])
 
@@ -120,14 +124,62 @@ export default function Dashboard() {
     }
   }
 
-  const MAX_DATASET_SIZE_BYTES = 1024 * 1024 * 1024 // 1 GB
+  const MAX_DATASET_SIZE_BYTES = 50 * 1024 * 1024 // 50 MB
+
+  const prepareDatasetForForm = async (ds) => {
+    setUploadedDataset(ds)
+    const profRes = await api.profileDataset(ds.id)
+    const profile = profRes.data || {}
+    setProfileData(profile)
+
+    let cols = columnNamesFromProfile(profile)
+    if (cols.length === 0) {
+      try {
+        const colRes = await api.getColumns(ds.id)
+        cols = colRes.data?.columns || []
+      } catch (colErr) {
+        console.error('Column list fallback failed:', colErr)
+      }
+    }
+    setColumns(cols)
+
+    const suggested = profile.suggested_target
+    const initialTarget = cols.includes(suggested) ? suggested : ''
+    const initialType = profile.suggested_problem_type || 'auto'
+    const baseName = (ds.original_filename || ds.filename || `Dataset ${ds.id}`).replace(/\.[^/.]+$/, '')
+
+    setForm((prev) => ({
+      ...prev,
+      name: `${baseName} Experiment`,
+      target_column: initialTarget,
+      problem_type: initialType,
+    }))
+
+    setStep(2)
+    checkSuitability(ds.id, initialTarget, initialType)
+  }
+
+  const selectExistingDataset = async (dsId) => {
+    if (!dsId) return
+    setUploading(true)
+    setError(null)
+    try {
+      const dsRes = await api.getDataset(dsId)
+      await prepareDatasetForForm(dsRes.data)
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not load selected dataset.')
+      setStep(1)
+    } finally {
+      setUploading(false)
+    }
+  }
 
   // Upload handling
   const onDrop = useCallback(async (acceptedFiles, fileRejections) => {
     if (fileRejections && fileRejections.length > 0) {
       const rej = fileRejections[0]
       if (rej.errors?.some((e) => e.code === 'file-too-large')) {
-        setError('Dataset exceeds the maximum allowed size of 1 GB.')
+        setError('Dataset exceeds the maximum allowed size of 50 MB.')
       } else {
         setError(rej.errors?.[0]?.message || 'File rejected')
       }
@@ -136,7 +188,7 @@ export default function Dashboard() {
     if (!acceptedFiles || acceptedFiles.length === 0) return
     const file = acceptedFiles[0]
     if (file.size > MAX_DATASET_SIZE_BYTES) {
-      setError('Dataset exceeds the maximum allowed size of 1 GB.')
+      setError('Dataset exceeds the maximum allowed size of 50 MB.')
       return
     }
     setUploading(true)
@@ -483,6 +535,32 @@ export default function Dashboard() {
 
               {step === 1 && (
                 <div>
+                  {Object.keys(datasetsById).length > 0 && (
+                    <div style={{ marginBottom: '18px' }}>
+                      <label htmlFor="existing-dataset-select" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px', color: '#e5e5e5' }}>
+                        Use an existing dataset
+                      </label>
+                      <select
+                        id="existing-dataset-select"
+                        className="netflix-select"
+                        defaultValue=""
+                        disabled={uploading}
+                        onChange={(e) => {
+                          if (e.target.value) selectExistingDataset(Number(e.target.value))
+                        }}
+                      >
+                        <option value="">Select one of your uploaded datasets...</option>
+                        {Object.values(datasetsById).map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.original_filename || d.filename} ({Number(d.rows || 0).toLocaleString()} rows)
+                          </option>
+                        ))}
+                      </select>
+                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '10px' }}>
+                        Or upload a new CSV or Excel file below:
+                      </p>
+                    </div>
+                  )}
                   <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '16px' }}>
                     Upload a CSV or Excel dataset to begin the automated machine learning workflow.
                   </p>
