@@ -310,15 +310,28 @@ export default function Landing() {
     [experiments]
   )
 
-  const topPerforming = useMemo(
+  const classificationExps = useMemo(
     () =>
-      [...completed].sort(
-        (a, b) => Number(b.best_score ?? -Infinity) - Number(a.best_score ?? -Infinity)
-      ),
+      completed
+        .filter((e) => e.problem_type === 'classification')
+        .sort((a, b) => Number(b.best_score ?? -Infinity) - Number(a.best_score ?? -Infinity)),
     [completed]
   )
 
-  const featuredExp = topPerforming[0] || experiments[0] || null
+  const regressionExps = useMemo(
+    () =>
+      completed
+        .filter((e) => e.problem_type === 'regression')
+        .sort((a, b) => Number(b.best_score ?? -Infinity) - Number(a.best_score ?? -Infinity)),
+    [completed]
+  )
+
+  const featuredExp =
+    completed.find((e) => String(e.name || '').trim().toLowerCase() === 'customer churn') ||
+    classificationExps[0] ||
+    regressionExps[0] ||
+    experiments[0] ||
+    null
 
   useEffect(() => {
     let active = true
@@ -377,8 +390,8 @@ export default function Landing() {
             <div className="skeleton-block skeleton-btns" />
           </section>
           <div className="browse-rows">
-            <SkeletonRow title="Top performing" count={5} />
-            <SkeletonRow title="Your datasets" count={5} />
+            <SkeletonRow title="Classification" count={5} />
+            <SkeletonRow title="Regression" count={5} />
           </div>
         </>
       ) : (
@@ -389,7 +402,7 @@ export default function Landing() {
                 <div className="billboard-content">
                   <p className="billboard-eyebrow">
                     {featuredExp.status === 'completed'
-                      ? 'Top completed experiment'
+                      ? 'Featured experiment'
                       : `Experiment · ${featuredExp.status || 'pending'}`}
                   </p>
                   <h1 className="billboard-title">
@@ -476,10 +489,25 @@ export default function Landing() {
               />
             )}
 
-            {topPerforming.length > 0 && (
+            {classificationExps.length > 0 && (
               <ScrollRow
-                title="Top performing"
-                items={topPerforming}
+                title="Classification"
+                items={classificationExps}
+                renderItem={(exp) => (
+                  <ExperimentTile
+                    experiment={exp}
+                    datasetName={datasetsById[exp.dataset_id]?.original_filename}
+                    featured={featuredExp?.id === exp.id}
+                    onSelect={(data) => setSelected({ kind: 'experiment', data })}
+                  />
+                )}
+              />
+            )}
+
+            {regressionExps.length > 0 && (
+              <ScrollRow
+                title="Regression"
+                items={regressionExps}
                 renderItem={(exp, idx) => (
                   <ExperimentTile
                     experiment={exp}

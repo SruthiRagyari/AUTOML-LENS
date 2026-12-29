@@ -456,21 +456,24 @@ async def delete_experiment(
     db.query(Prediction).filter(Prediction.experiment_id == exp_id).delete()
     db.query(TrainingRun).filter(TrainingRun.experiment_id == exp_id).delete()
 
-    # Clean up artifacts if files exist
-    if exp.model_path:
+    # Clean up cached bundle and persisted artifact files if present
+    if exp_id in _experiment_cache:
+        del _experiment_cache[exp_id]
+
+    artifact_paths = [
+        settings.models_path / f"model_{exp_id}.joblib",
+        settings.models_path / f"model_{exp_id}_preprocessor.joblib",
+        settings.models_path / f"model_{exp_id}_metadata.json",
+        settings.reports_path / f"report_{exp_id}.html",
+    ]
+    if getattr(exp, "report_path", None):
+        artifact_paths.append(Path(exp.report_path))
+    for ap in artifact_paths:
         try:
-            mp = Path(exp.model_path)
-            if mp.exists():
-                mp.unlink()
+            if ap.exists():
+                ap.unlink()
         except Exception as e:
-            logger.warning(f"Could not delete model file {exp.model_path}: {e}")
-    if exp.preprocessor_path:
-        try:
-            pp = Path(exp.preprocessor_path)
-            if pp.exists():
-                pp.unlink()
-        except Exception as e:
-            logger.warning(f"Could not delete preprocessor file {exp.preprocessor_path}: {e}")
+            logger.warning(f"Could not delete artifact {ap}: {e}")
 
     db.delete(exp)
     db.commit()
