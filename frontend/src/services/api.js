@@ -152,6 +152,81 @@ export const api = {
       context_mode: contextMode,
       history,
     }),
+
+  /**
+   * Stream chat replies via SSE from POST /api/chat/stream.
+   * Calls onMeta(meta), onDelta(textChunk), and resolves when done.
+   */
+  chatStream: async (
+    { message, experimentId = null, contextMode = 'general', history = [] },
+    { onMeta, onDelta, signal } = {}
+  ) => {
+    const headers = { 'Content-Type': 'application/json' }
+    const token = getAdminToken()
+    if (token) headers['X-Admin-Token'] = token
+
+    const response = await fetch(apiUrl('/chat/stream'), {
+      method: 'POST',
+      headers,
+      signal,
+      body: JSON.stringify({
+        message,
+        experiment_id: experimentId,
+        context_mode: contextMode,
+        history,
+      }),
+    })
+
+    if (!response.ok) {
+      let detail = 'AI unavailable, try again'
+      try {
+        const errJson = await response.json()
+        if (errJson?.detail) detail = String(errJson.detail)
+      } catch {
+        // Keep default message
+      }
+      throw new Error(detail)
+    }
+
+    if (!response.body) {
+      throw new Error('AI unavailable, try again')
+    }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      const parts = buffer.split('\n\n')
+      buffer = parts.pop() || ''
+
+      for (const block of parts) {
+        const line = block
+          .split('\n')
+          .find((l) => l.startsWith('data:'))
+        if (!line) continue
+        const raw = line.slice(5).trim()
+        if (!raw) continue
+        let event
+        try {
+          event = JSON.parse(raw)
+        } catch {
+          continue
+        }
+        if (event.type === 'meta' && onMeta) {
+          onMeta(event)
+        } else if (event.type === 'delta' && event.text && onDelta) {
+          onDelta(event.text)
+        } else if (event.type === 'error') {
+          throw new Error(event.error || 'AI unavailable, try again')
+        }
+      }
+    }
+  },
 }
 
 export default API

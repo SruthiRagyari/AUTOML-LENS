@@ -13,10 +13,12 @@ import Methodology from './pages/Methodology'
 import About from './pages/About'
 import Layout from './components/Layout/Layout'
 import AdminTokenModal from './components/Common/AdminTokenModal'
+import { ChatProvider } from './context/ChatContext'
 
 export default function App() {
   return (
     <BrowserRouter>
+      <ChatProvider>
       <AdminTokenModal />
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -34,6 +36,7 @@ export default function App() {
           <Route path="/about" element={<About />} />
         </Route>
       </Routes>
+      </ChatProvider>
     </BrowserRouter>
   )
 }

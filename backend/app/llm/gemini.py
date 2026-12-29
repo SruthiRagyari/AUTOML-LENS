@@ -1,29 +1,95 @@
-"""Google Gemini LLM provider."""
+"""Google Gemini LLM provider using the official google-genai SDK."""
 import json
 import logging
-from typing import Optional
+from typing import Any, AsyncIterator, Optional
+
 from app.llm.base import LLMProvider, DatasetAnalysisResult
 from app.services.model_registry import get_model_catalog
 from app.services.pipeline_planner import AutoMLPipelinePlan, PipelinePlanValidator
 
 logger = logging.getLogger(__name__)
 
+GENERAL_SYSTEM_INSTRUCTION = (
+    "You are a helpful, accurate, general-purpose AI assistant built into AutoML-Lens. "
+    "Answer questions on any normal topic - programming, science, math, writing, learning, "
+    "everyday life, data science, and machine learning. "
+    "When AutoML-Lens experiment context is provided, reference only the real numbers and "
+    "fields from that context and never invent metrics. "
+    "Format responses cleanly in Markdown using fenced code blocks with language tags for code."
+)
+
+
+def _dedupe_and_normalize_history(
+    history: Optional[list], current_message: str
+) -> list[dict[str, str]]:
+    """Prepare clean alternating user/model turns without duplicating the current message."""
+    if not history:
+        return []
+
+    raw_items: list[dict[str, str]] = []
+    for item in history[-30:]:
+        if not isinstance(item, dict):
+            continue
+        content = str(item.get("content", "")).strip()
+        if not content:
+            continue
+        role_raw = str(item.get("role", "user")).strip().lower()
+        role = "user" if role_raw == "user" else "model"
+        raw_items.append({"role": role, "content": content})
+
+    # Drop trailing user message if it duplicates the message being sent now.
+    current_stripped = current_message.strip()
+    if raw_items and raw_items[-1]["role"] == "user" and raw_items[-1]["content"] == current_stripped:
+        raw_items.pop()
+
+    # Gemini multi-turn history should start with a user turn and alternate cleanly.
+    while raw_items and raw_items[0]["role"] != "user":
+        raw_items.pop(0)
+
+    merged: list[dict[str, str]] = []
+    for item in raw_items:
+        if merged and merged[-1]["role"] == item["role"]:
+            merged[-1]["content"] += "\n\n" + item["content"]
+        else:
+            merged.append(item)
+
+    # Ensure history ends on a model turn before sending the next user message.
+    if merged and merged[-1]["role"] == "user":
+        merged.pop()
+
+    return merged
+
+
+def _build_system_instruction(
+    experiment_context: Optional[dict], context_mode: str
+) -> str:
+    if context_mode == "project" and experiment_context:
+        return (
+            GENERAL_SYSTEM_INSTRUCTION
+            + "\n\n[Active AutoML-Lens Experiment Context]:\n"
+            + json.dumps(experiment_context, indent=2, default=str)
+        )
+    return GENERAL_SYSTEM_INSTRUCTION
+
 
 class GeminiProvider(LLMProvider):
-    """LLM provider using Google Gemini API."""
+    """LLM provider using the official Google GenAI SDK (google-genai)."""
 
     def __init__(self, api_key: str, model_name: str = "gemini-flash-lite-latest"):
         self.api_key = api_key
         self.model_name = model_name
         self._available: Optional[bool] = None
         self.client = None
+        self._types = None
         try:
-            import google.generativeai as genai
+            from google import genai
+            from google.genai import types
+
+            self._types = types
             if self.api_key:
-                genai.configure(api_key=self.api_key)
-                self.client = genai.GenerativeModel(self.model_name)
+                self.client = genai.Client(api_key=self.api_key)
         except ImportError:
-            logger.warning("google-generativeai package not installed.")
+            logger.warning("google-genai package is not installed.")
 
     def get_provider_name(self) -> str:
         return "Google Gemini"
@@ -35,16 +101,23 @@ class GeminiProvider(LLMProvider):
             self._available = False
             return False
         try:
-            self.client.generate_content("ping")
+            config = None
+            if self._types is not None:
+                config = self._types.GenerateContentConfig(max_output_tokens=1)
+            self.client.models.generate_content(
+                model=self.model_name,
+                contents="ping",
+                config=config,
+            )
             self._available = True
         except Exception as e:
-            logger.warning(f"Gemini availability check failed: {e}")
+            logger.warning("Gemini availability check failed: %s (%s)", type(e).__name__, e)
             self._available = False
         return self._available
 
     def _parse_json_response(self, text: str) -> dict:
         """Extract JSON from potentially markdown-wrapped response."""
-        text = text.strip()
+        text = (text or "").strip()
         if text.startswith("```json"):
             text = text[7:]
         elif text.startswith("```"):
@@ -116,26 +189,6 @@ Available model names (registry-validated - use ONLY these): classification: {cl
 Available classification metrics: accuracy, f1_weighted, precision_weighted, recall_weighted, balanced_accuracy, roc_auc
 Available regression metrics: r2, neg_mean_squared_error, neg_mean_absolute_error, neg_root_mean_squared_error"""
 
-    async def plan_pipeline(self, dataset_context: dict) -> AutoMLPipelinePlan:
-        """Generate a structured, registry-validated AutoML pipeline plan using Gemini."""
-        if not self.client:
-            raise RuntimeError("Gemini client not initialized")
-
-        prompt = self._build_pipeline_plan_prompt(dataset_context)
-        for attempt in range(2):
-            try:
-                response = await self.client.generate_content_async(prompt)
-                raw = self._parse_json_response(response.text)
-                return PipelinePlanValidator.validate_and_sanitize(
-                    raw, dataset_context, provider_used=self.get_provider_name(), model_used=self.model_name
-                )
-            except Exception as e:
-                if attempt == 0:
-                    logger.warning(f"Gemini pipeline planning attempt 1 failed: {e}, retrying...")
-                    prompt += "\n\nIMPORTANT: Return ONLY pure JSON. No markdown fences. No code."
-                else:
-                    raise RuntimeError(f"Gemini pipeline planning failed after 2 attempts: {e}")
-
     def _build_pipeline_plan_prompt(self, dataset_context: dict) -> str:
         """Build the structured pipeline planning prompt."""
         description_text = dataset_context.get("description_text")
@@ -201,20 +254,46 @@ REGISTRY CONSTRAINTS:
 4. Valid classification metrics: accuracy, f1_weighted, precision_weighted, recall_weighted, balanced_accuracy, roc_auc
    Valid regression metrics: r2, neg_mean_squared_error, neg_mean_absolute_error, neg_root_mean_squared_error"""
 
+    async def _generate_text(self, prompt: str) -> str:
+        response = await self.client.aio.models.generate_content(
+            model=self.model_name,
+            contents=prompt,
+        )
+        return response.text or ""
+
+    async def plan_pipeline(self, dataset_context: dict) -> AutoMLPipelinePlan:
+        """Generate a structured, registry-validated AutoML pipeline plan using Gemini."""
+        if not self.client:
+            raise RuntimeError("Gemini client not initialized")
+
+        prompt = self._build_pipeline_plan_prompt(dataset_context)
+        for attempt in range(2):
+            try:
+                text = await self._generate_text(prompt)
+                raw = self._parse_json_response(text)
+                return PipelinePlanValidator.validate_and_sanitize(
+                    raw, dataset_context, provider_used=self.get_provider_name(), model_used=self.model_name
+                )
+            except Exception as e:
+                if attempt == 0:
+                    logger.warning("Gemini pipeline planning attempt 1 failed: %s, retrying...", e)
+                    prompt += "\n\nIMPORTANT: Return ONLY pure JSON. No markdown fences. No code."
+                else:
+                    raise RuntimeError(f"Gemini pipeline planning failed after 2 attempts: {e}")
+
     async def analyze_dataset(self, dataset_context: dict) -> DatasetAnalysisResult:
         if not self.client:
             raise RuntimeError("Gemini client not initialized")
 
         prompt = self._build_analysis_prompt(dataset_context)
-
         for attempt in range(2):
             try:
-                response = await self.client.generate_content_async(prompt)
-                raw = self._parse_json_response(response.text)
+                text = await self._generate_text(prompt)
+                raw = self._parse_json_response(text)
                 return self.validate_analysis(raw, dataset_context)
             except Exception as e:
                 if attempt == 0:
-                    logger.warning(f"Gemini analysis attempt 1 failed: {e}, retrying...")
+                    logger.warning("Gemini analysis attempt 1 failed: %s, retrying...", e)
                     prompt += "\n\nIMPORTANT: Return ONLY pure JSON. No markdown. No explanation."
                 else:
                     raise RuntimeError(f"Gemini dataset analysis failed after 2 attempts: {e}")
@@ -236,38 +315,53 @@ Provide a clear, professional explanation covering:
 4. Any observations or recommendations
 Keep it concise (3-5 paragraphs)."""
 
-        response = await self.client.generate_content_async(prompt)
-        return response.text
+        return await self._generate_text(prompt)
+
+    def _build_chat_session_args(
+        self,
+        message: str,
+        experiment_context: Optional[dict],
+        history: Optional[list],
+        context_mode: str,
+    ) -> dict[str, Any]:
+        types = self._types
+        turns = _dedupe_and_normalize_history(history, message)
+        gemini_history = [
+            types.Content(
+                role=turn["role"],
+                parts=[types.Part.from_text(text=turn["content"])],
+            )
+            for turn in turns
+        ]
+        config = types.GenerateContentConfig(
+            system_instruction=_build_system_instruction(experiment_context, context_mode),
+            temperature=0.7,
+        )
+        return {
+            "model": self.model_name,
+            "history": gemini_history or None,
+            "config": config,
+        }
 
     async def chat(self, message: str, experiment_context: Optional[dict] = None,
                    history: Optional[list] = None, context_mode: str = "general", **kwargs) -> str:
-        if not self.client:
+        if not self.client or not self._types:
             raise RuntimeError("Gemini client not initialized")
 
-        system_instruction = (
-            "You are AutoML-Lens AI, an intelligent, helpful, and versatile general-purpose AI assistant. "
-            "You can answer general knowledge questions, write and debug code, explain concepts across science, "
-            "engineering, mathematics, philosophy, literature, and everyday life, as well as assist with machine learning and data science. "
-            "When specific AutoML-Lens project/experiment context is provided, use it accurately to explain the user's models, "
-            "datasets, metrics, and results. When no project context is provided, answer helpfully as a general-purpose AI. "
-            "Format your responses cleanly in Markdown with bold headers, bullet lists, and syntax-highlighted code blocks."
-        )
+        args = self._build_chat_session_args(message, experiment_context, history, context_mode)
+        chat_session = self.client.aio.chats.create(**args)
+        response = await chat_session.send_message(message)
+        return response.text or ""
 
-        ctx_str = ""
-        if context_mode == "project" and experiment_context:
-            ctx_str = f"\n\n[Active AutoML-Lens Project Context]:\n{json.dumps(experiment_context, indent=2, default=str)}"
+    async def chat_stream(self, message: str, experiment_context: Optional[dict] = None,
+                          history: Optional[list] = None, context_mode: str = "general",
+                          **kwargs) -> AsyncIterator[str]:
+        if not self.client or not self._types:
+            raise RuntimeError("Gemini client not initialized")
 
-        convo_lines = []
-        if history:
-            for item in history[-10:]:
-                role = "User" if item.get("role") == "user" else "Assistant"
-                convo_lines.append(f"{role}: {item.get('content', '')}")
-
-        history_str = ""
-        if convo_lines:
-            history_str = "\n\nConversation History:\n" + "\n".join(convo_lines)
-
-        prompt = f"{system_instruction}{ctx_str}{history_str}\n\nUser Question: {message}"
-
-        response = await self.client.generate_content_async(prompt)
-        return response.text
+        args = self._build_chat_session_args(message, experiment_context, history, context_mode)
+        chat_session = self.client.aio.chats.create(**args)
+        stream = await chat_session.send_message_stream(message)
+        async for chunk in stream:
+            if chunk.text:
+                yield chunk.text

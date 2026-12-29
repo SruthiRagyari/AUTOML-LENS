@@ -145,11 +145,23 @@ class LLMManager:
         )
         return detail["text"]
 
+    @property
+    def expects_real_provider(self) -> bool:
+        """True when a real external LLM provider was explicitly configured."""
+        return self.provider_type in {"gemini", "openai"}
+
     async def chat_detail(self, message: str,
                           experiment_context: Optional[dict] = None,
                           history: Optional[list] = None,
                           context_mode: str = "general",
                           **kwargs) -> dict[str, Any]:
+        if self.expects_real_provider and self.active_provider is self._fallback:
+            logger.error(
+                "Configured chat provider '%s' is unavailable; refusing silent fallback.",
+                self.provider_type,
+            )
+            raise RuntimeError("AI unavailable, try again")
+
         provider = self.active_provider
         fallback_reason: Optional[str] = None
         try:
@@ -157,6 +169,14 @@ class LLMManager:
                 message, experiment_context, history=history, context_mode=context_mode, **kwargs
             )
         except Exception as e:
+            if self.expects_real_provider:
+                logger.error(
+                    "Chat provider '%s' failed: %s (%s)",
+                    self.active_provider.get_provider_name(),
+                    type(e).__name__,
+                    e,
+                )
+                raise RuntimeError("AI unavailable, try again") from e
             logger.warning(f"Provider failed chat: {e}. Using fallback.")
             provider = self._fallback
             fallback_reason = str(e)
@@ -167,3 +187,31 @@ class LLMManager:
         payload = self._payload(provider, fallback_reason)
         payload["text"] = text
         return payload
+
+    async def chat_stream(self, message: str,
+                          experiment_context: Optional[dict] = None,
+                          history: Optional[list] = None,
+                          context_mode: str = "general",
+                          **kwargs):
+        """Yield streaming text chunks. Never silently falls back when a real provider is configured."""
+        if self.expects_real_provider and self.active_provider is self._fallback:
+            logger.error(
+                "Configured chat provider '%s' is unavailable; refusing silent fallback.",
+                self.provider_type,
+            )
+            raise RuntimeError("AI unavailable, try again")
+
+        try:
+            async for chunk in self.active_provider.chat_stream(
+                message, experiment_context, history=history, context_mode=context_mode, **kwargs
+            ):
+                if chunk:
+                    yield chunk
+        except Exception as e:
+            logger.error(
+                "Chat stream provider '%s' failed: %s (%s)",
+                self.active_provider.get_provider_name(),
+                type(e).__name__,
+                e,
+            )
+            raise RuntimeError("AI unavailable, try again") from e
