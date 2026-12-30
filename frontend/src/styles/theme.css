@@ -618,16 +618,19 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-html, body, #root, .main-content, .page, .exp-page, .exp-section, .exp-tab-panel {
+.main-content, .page, .exp-page, .exp-section, .exp-tab-panel {
+  width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .confusion-matrix-wrap {
   display: flex;
   justify-content: center;
   width: 100%;
-  max-width: 380px;
+  max-width: 340px;
+  min-height: 240px;
   margin: 0 auto;
 }
 

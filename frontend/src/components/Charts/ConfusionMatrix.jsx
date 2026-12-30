@@ -1,5 +1,17 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Plot from 'react-plotly.js'
+
+function useIsNarrow(breakpoint = 460) {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= breakpoint : false
+  )
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth <= breakpoint)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [breakpoint])
+  return narrow
+}
 
 function formatLabels(rawLabels, size) {
   if (rawLabels.length === size) {
@@ -14,12 +26,15 @@ function formatLabels(rawLabels, size) {
 }
 
 export default function ConfusionMatrix({ matrix = [], labels = [] }) {
+  const isNarrow = useIsNarrow(460)
   if (!matrix.length) return <div className="empty-state"><p>No confusion matrix available.</p></div>
   const displayLabels = formatLabels(labels, matrix.length)
+  const plotSize = isNarrow ? 230 : 280
 
   return (
     <div className="confusion-matrix-wrap">
       <Plot
+        key={isNarrow ? 'cm-narrow' : 'cm-wide'}
         data={[{
           z: matrix,
           x: displayLabels,
@@ -32,18 +47,17 @@ export default function ConfusionMatrix({ matrix = [], labels = [] }) {
           showscale: false,
         }]}
         layout={{
-          xaxis: { title: 'Predicted', tickfont: { color: '#e5e5e5', size: 12 }, side: 'bottom', automargin: true },
-          yaxis: { title: 'Actual', autorange: 'reversed', tickfont: { color: '#e5e5e5', size: 12 }, automargin: true },
-          margin: { l: 56, r: 20, t: 16, b: 48 },
+          width: plotSize,
+          height: 230,
+          xaxis: { title: 'Predicted', tickfont: { color: '#e5e5e5', size: 11 }, side: 'bottom', automargin: true },
+          yaxis: { title: 'Actual', autorange: 'reversed', tickfont: { color: '#e5e5e5', size: 11 }, automargin: true },
+          margin: { l: 46, r: 10, t: 10, b: 42 },
           paper_bgcolor: 'transparent',
           plot_bgcolor: 'transparent',
-          font: { family: 'Inter, Arial, sans-serif', size: 12, color: '#b3b3b3' },
-          height: 260,
-          autosize: true,
+          font: { family: 'Inter, Arial, sans-serif', size: 11, color: '#b3b3b3' },
         }}
-        useResizeHandler
-        style={{ width: '100%', maxWidth: '340px' }}
-        config={{ displayModeBar: false, responsive: true }}
+        style={{ width: `${plotSize}px`, height: '230px', margin: '0 auto', display: 'block' }}
+        config={{ displayModeBar: false }}
       />
     </div>
   )

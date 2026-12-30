@@ -905,6 +905,19 @@ async def _execute_training(
         if not model_defs:
             model_defs = registry.get_models(exp.problem_type)
 
+        # Fold-safe CV: refit FeatureEngineer + PreprocessingEngine (imputation,
+        # scaling, one-hot encoding, TF-IDF, interactions, frequency maps) inside
+        # EVERY CV fold and Optuna trial so validation rows never leak into training.
+        from sklearn.pipeline import Pipeline as _SkPipeline
+        from app.services.fold_safe import FeatureSpec
+        feature_spec = FeatureSpec(
+            column_profiles=profile["column_profiles"],
+            target_column=exp.target_column,
+            problem_type=exp.problem_type,
+            operations=accepted_ops or None,
+            seed=effective_seed,
+        )
+
         # Train
         trainer = TrainingManager(
             X_train=X_train, X_test=X_test,
@@ -917,6 +930,9 @@ async def _execute_training(
             # Deterministic Optuna seed, recorded in the per-model provenance.
             optimization_seed=effective_seed,
             fast_demo=bool(fast_demo),
+            feature_spec=feature_spec,
+            X_train_raw=df_train,
+            X_test_raw=df_test,
         )
 
         # Train. The heavy work (feature engineering, preprocessing, model
@@ -942,6 +958,27 @@ async def _execute_training(
             )
         finally:
             progress.set_phase(tp.PHASE_SELECTING)
+
+        # Unwrap fold-safe Pipelines to bare estimators for downstream ensemble,
+        # explainability, and predictor compatibility (the preprocessor fitted on
+        # the full training split is already persisted separately).
+        if trainer.fold_safe_cv:
+            synced_features = False
+            for r in results:
+                tm = r.trained_model
+                if isinstance(tm, _SkPipeline) and "model" in tm.named_steps:
+                    if not synced_features and "features" in tm.named_steps:
+                        feat_step = tm.named_steps["features"]
+                        _fe_step = getattr(feat_step, "feature_engineer_", None)
+                        if _fe_step is not None:
+                            _fe_step.rejected_operations = rejected_ops
+                            fe = _fe_step
+                        preprocessor = getattr(feat_step, "engine_", preprocessor)
+                        feature_names = list(getattr(preprocessor, "feature_names_out", feature_names))
+                        X_train = preprocessor.transform(df_train, target_column=exp.target_column)
+                        X_test = preprocessor.transform(df_test, target_column=exp.target_column)
+                        synced_features = True
+                    r.trained_model = tm.named_steps["model"]
 
         # Build ensemble candidates strictly using OOF predictions on the training split (leakage-safe).
         # Final holdout is untouched during ensemble candidate creation, weight learning, and selection.
@@ -1134,9 +1171,10 @@ async def _execute_training(
         # best_score is the FINAL HOLDOUT score of the already-selected winner.
         # Selection itself happened on CV evidence only (see selection_provenance),
         # so this number is an unbiased estimate rather than a selection artifact.
-        exp.best_score, best_metric_key = _best_score_and_metric(
+        best_score_val, best_metric_key = _best_score_and_metric(
             exp, (best.optimized_metrics or best.baseline_metrics) if best else None
         )
+        exp.best_score = best_score_val
         exp.preprocessing_json = json.dumps(preprocessor.get_summary(), default=str)
         exp.feature_engineering_json = json.dumps(fe.get_summary(), default=str)
 
@@ -1281,14 +1319,14 @@ async def _execute_training(
             "best_model_name": exp.best_model_name,
             # best_score/best_metric describe the FINAL HOLDOUT evaluation of the
             # winner; selection used CV evidence only (see selection_cv_score).
-            "best_score": exp.best_score,
+            "best_score": best_score_val if best_score_val is not None else exp.best_score,
             "best_metric": best_metric_key,
             "selection_cv_score": selection_provenance.get("selected_model_cv_score"),
             "best_model": {
                 "model_name": best.model_name,
                 "display_name": best.display_name,
                 "name": best.display_name,
-                "score": exp.best_score,
+                "score": best_score_val if best_score_val is not None else exp.best_score,
                 "metric": best_metric_key,
                 "params": best.best_params,
             } if best else None,

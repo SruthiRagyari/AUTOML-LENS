@@ -1,7 +1,25 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Plot from 'react-plotly.js'
 
+function useContainerWidth(breakpoint = 540) {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= breakpoint : false
+  )
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth <= breakpoint)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [breakpoint])
+  return narrow
+}
+
+function shortLabel(text, maxLen) {
+  const s = String(text || '')
+  return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s
+}
+
 export default function ModelComparison({ models = [], metric = 'Score', winnerName = '' }) {
+  const isNarrow = useContainerWidth(540)
   if (!models.length) return <div className="empty-state"><p>No models to compare yet.</p></div>
 
   const lowerBetter = ['rmse', 'mae', 'mse', 'mape'].includes(String(metric || '').toLowerCase())
@@ -18,45 +36,65 @@ export default function ModelComparison({ models = [], metric = 'Score', winnerN
   }
   const anyExplicitWinner = sorted.some(isWinner)
 
+  const maxChars = isNarrow ? 16 : 28
+  const labels = sorted.map((m) => {
+    const base = isWinner(m) ? `${m.display_name} *` : m.display_name
+    return shortLabel(base, maxChars)
+  })
+  const hoverNames = sorted.map((m) => (isWinner(m) ? `${m.display_name} (Winner)` : m.display_name))
+  const scores = sorted.map((m) => Number(m.score ?? 0))
+  const maxScore = Math.max(...scores, 1)
+
+  const chartHeight = Math.max(220, 110 + sorted.length * (isNarrow ? 38 : 42))
+
   return (
     <Plot
       data={[{
         type: 'bar',
-        x: sorted.map((m) => Number(m.score ?? 0)),
-        y: sorted.map((m) => (isWinner(m) ? `${m.display_name} (Winner)` : m.display_name)),
+        x: scores,
+        y: labels,
+        customdata: hoverNames,
+        hovertemplate: '%{customdata}<br>' + metric + ': %{x:.4f}<extra></extra>',
         orientation: 'h',
         marker: {
           color: sorted.map((m, i) =>
             (isWinner(m) || (!anyExplicitWinner && i === 0)) ? '#E50914' : '#5f5f5f'
           ),
         },
-        text: sorted.map((m) => (m.score ?? 0).toFixed(4)),
-        textposition: 'auto',
-        textfont: { color: '#ffffff', size: 12 },
+        text: scores.map((s) => s.toFixed(4)),
+        textposition: 'outside',
+        constraintext: 'none',
+        textfont: { color: '#e5e5e5', size: isNarrow ? 10 : 12 },
       }]}
       layout={{
-        title: { text: `Model Comparison — ${metric}`, font: { size: 14, color: '#ffffff' } },
+        title: {
+          text: isNarrow ? `${metric} (* Winner)` : `Model Comparison — ${metric} (* Winner)`,
+          font: { size: isNarrow ? 13 : 14, color: '#ffffff' },
+          x: 0.02,
+          xanchor: 'left',
+        },
         xaxis: {
           title: metric,
-          tickfont: { color: '#b3b3b3', size: 11 },
+          range: [0, maxScore <= 1 ? Math.min(1.22, maxScore * 1.28) : maxScore * 1.25],
+          tickfont: { color: '#b3b3b3', size: isNarrow ? 10 : 11 },
           gridcolor: 'rgba(255,255,255,0.08)',
           zerolinecolor: 'rgba(255,255,255,0.15)',
           automargin: true,
         },
         yaxis: {
           autorange: 'reversed',
-          tickfont: { color: '#e5e5e5', size: 11 },
+          tickfont: { color: '#e5e5e5', size: isNarrow ? 10 : 11 },
           automargin: true,
         },
-        margin: { l: 12, r: 24, t: 44, b: 44 },
+        margin: { l: isNarrow ? 6 : 12, r: isNarrow ? 14 : 24, t: 40, b: 40 },
         paper_bgcolor: 'transparent',
         plot_bgcolor: 'transparent',
-        font: { family: 'Inter, Arial, sans-serif', size: 12, color: '#b3b3b3' },
-        height: Math.max(240, 140 + sorted.length * 42),
+        font: { family: 'Inter, Arial, sans-serif', size: isNarrow ? 11 : 12, color: '#b3b3b3' },
+        height: chartHeight,
         autosize: true,
       }}
       useResizeHandler
-      style={{ width: '100%', maxWidth: '100%' }}
+      style={{ width: '100%', height: `${chartHeight}px`, display: 'block' }}
       config={{ displayModeBar: false, responsive: true }}
     />
   )
