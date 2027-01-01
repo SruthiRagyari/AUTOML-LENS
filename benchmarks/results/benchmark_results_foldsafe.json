@@ -1,0 +1,4136 @@
+[
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 87,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "deterministic",
+    "seed": 42,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.818167,
+          0.836748,
+          0.820166
+        ],
+        "cv_mean": 0.825027,
+        "cv_std": 0.008328,
+        "selection_score": 0.825027,
+        "holdout_score": 0.806967,
+        "training_time": 0.3121,
+        "best_params": {
+          "C": 0.31489116479568624,
+          "solver": "lbfgs"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.807796,
+          0.834074,
+          0.832027
+        ],
+        "cv_mean": 0.824632,
+        "cv_std": 0.011934,
+        "selection_score": 0.824632,
+        "holdout_score": 0.787764,
+        "training_time": 1.9711,
+        "best_params": {
+          "n_estimators": 144,
+          "max_depth": 29,
+          "min_samples_split": 12,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.821525,
+          0.839176,
+          0.840793
+        ],
+        "cv_mean": 0.833831,
+        "cv_std": 0.008727,
+        "selection_score": 0.833831,
+        "holdout_score": 0.795426,
+        "training_time": 5.287,
+        "best_params": {
+          "n_estimators": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 8,
+          "subsample": 0.8394633936788146
+        }
+      },
+      {
+        "model_name": "hist_gradient_boosting_clf",
+        "display_name": "HistGradientBoosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.814988,
+          0.815641,
+          0.808441
+        ],
+        "cv_mean": 0.813023,
+        "cv_std": 0.003251,
+        "selection_score": 0.813023,
+        "holdout_score": 0.778567,
+        "training_time": 2.1346,
+        "best_params": {
+          "max_iter": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 12,
+          "min_samples_leaf": 32
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.842315,
+        "cv_mean": 0.842315,
+        "holdout_score": 0.793692,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.842315,
+        "cv_mean": 0.842315,
+        "holdout_score": 0.793692,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.841684,
+        "cv_mean": 0.841684,
+        "holdout_score": 0.800375,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.833831,
+    "best_individual_holdout_score": 0.795426,
+    "best_ensemble_model": "ensemble_soft_voting",
+    "best_ensemble_cv_score": 0.842315,
+    "best_ensemble_holdout_score": 0.793692,
+    "overall_winner": "ensemble_soft_voting",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.842315,
+    "overall_holdout_score": 0.793692,
+    "ensemble_improvement_cv": 0.008484,
+    "ensemble_improvement_holdout": -0.001735,
+    "llm_provider": "Fallback (Deterministic)",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf",
+      "hist_gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0331,
+    "training_time": 43.7017,
+    "total_time": 57.3875,
+    "timestamp": "2027-01-01 16:36:00",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf",
+        "hist_gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "Deterministic rule-based AutoML pipeline plan for classification task on 'income' (1000 rows, 15 cols). Standardized preprocessing, Optuna tuning (20 trials, 5 folds), and model fusion ensemble.",
+      "constraints": {},
+      "source": "deterministic_fallback",
+      "provider_used": "Fallback (Deterministic)",
+      "model_used": "rule_based_engine",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [
+        "Generated by deterministic rule-based planner (no LLM key required)."
+      ],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_deterministic_s42",
+    "secondary_metrics": {
+      "accuracy": 0.8,
+      "balanced_accuracy": 0.702122,
+      "roc_auc": 0.868496,
+      "f1_weighted": 0.793692
+    },
+    "llm_plan_audit": null,
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 87,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_model_only",
+    "seed": 42,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.818167,
+          0.836748,
+          0.820166
+        ],
+        "cv_mean": 0.825027,
+        "cv_std": 0.008328,
+        "selection_score": 0.825027,
+        "holdout_score": 0.806967,
+        "training_time": 0.7016,
+        "best_params": {
+          "C": 0.31489116479568624,
+          "solver": "lbfgs"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.807796,
+          0.834074,
+          0.832027
+        ],
+        "cv_mean": 0.824632,
+        "cv_std": 0.011934,
+        "selection_score": 0.824632,
+        "holdout_score": 0.787764,
+        "training_time": 1.6222,
+        "best_params": {
+          "n_estimators": 144,
+          "max_depth": 29,
+          "min_samples_split": 12,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.821525,
+          0.839176,
+          0.840793
+        ],
+        "cv_mean": 0.833831,
+        "cv_std": 0.008727,
+        "selection_score": 0.833831,
+        "holdout_score": 0.795426,
+        "training_time": 2.0272,
+        "best_params": {
+          "n_estimators": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 8,
+          "subsample": 0.8394633936788146
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.844222,
+        "cv_mean": 0.844222,
+        "holdout_score": 0.819599,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.844222,
+        "cv_mean": 0.844222,
+        "holdout_score": 0.819599,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.840075,
+        "cv_mean": 0.840075,
+        "holdout_score": 0.794112,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.833831,
+    "best_individual_holdout_score": 0.795426,
+    "best_ensemble_model": "ensemble_soft_voting",
+    "best_ensemble_cv_score": 0.844222,
+    "best_ensemble_holdout_score": 0.819599,
+    "overall_winner": "ensemble_soft_voting",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.844222,
+    "overall_holdout_score": 0.819599,
+    "ensemble_improvement_cv": 0.01039,
+    "ensemble_improvement_holdout": 0.024173,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.097,
+    "training_time": 28.1541,
+    "total_time": 40.6769,
+    "timestamp": "2027-01-01 16:36:41",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_llm_model_only_s42",
+    "secondary_metrics": {
+      "accuracy": 0.83,
+      "balanced_accuracy": 0.721989,
+      "roc_auc": 0.874848,
+      "f1_weighted": 0.819599
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 87,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_guided",
+    "seed": 42,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.818167,
+          0.836748,
+          0.820166
+        ],
+        "cv_mean": 0.825027,
+        "cv_std": 0.008328,
+        "selection_score": 0.825027,
+        "holdout_score": 0.806967,
+        "training_time": 0.4999,
+        "best_params": {
+          "C": 0.31489116479568624,
+          "solver": "lbfgs"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.807796,
+          0.834074,
+          0.832027
+        ],
+        "cv_mean": 0.824632,
+        "cv_std": 0.011934,
+        "selection_score": 0.824632,
+        "holdout_score": 0.787764,
+        "training_time": 1.3294,
+        "best_params": {
+          "n_estimators": 144,
+          "max_depth": 29,
+          "min_samples_split": 12,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.821525,
+          0.839176,
+          0.840793
+        ],
+        "cv_mean": 0.833831,
+        "cv_std": 0.008727,
+        "selection_score": 0.833831,
+        "holdout_score": 0.795426,
+        "training_time": 4.3062,
+        "best_params": {
+          "n_estimators": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 8,
+          "subsample": 0.8394633936788146
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.844222,
+        "cv_mean": 0.844222,
+        "holdout_score": 0.819599,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.844222,
+        "cv_mean": 0.844222,
+        "holdout_score": 0.819599,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.840075,
+        "cv_mean": 0.840075,
+        "holdout_score": 0.794112,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.833831,
+    "best_individual_holdout_score": 0.795426,
+    "best_ensemble_model": "ensemble_soft_voting",
+    "best_ensemble_cv_score": 0.844222,
+    "best_ensemble_holdout_score": 0.819599,
+    "overall_winner": "ensemble_soft_voting",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.844222,
+    "overall_holdout_score": 0.819599,
+    "ensemble_improvement_cv": 0.01039,
+    "ensemble_improvement_holdout": 0.024173,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.1042,
+    "training_time": 32.3071,
+    "total_time": 43.3329,
+    "timestamp": "2027-01-01 16:37:24",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_llm_guided_s42",
+    "secondary_metrics": {
+      "accuracy": 0.83,
+      "balanced_accuracy": 0.721989,
+      "roc_auc": 0.874848,
+      "f1_weighted": 0.819599
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 88,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "deterministic",
+    "seed": 123,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.856997,
+          0.812387,
+          0.78182
+        ],
+        "cv_mean": 0.817068,
+        "cv_std": 0.030869,
+        "selection_score": 0.817068,
+        "holdout_score": 0.824387,
+        "training_time": 2.1171,
+        "best_params": {
+          "C": 6.107686573608484,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.852494,
+          0.789936,
+          0.805851
+        ],
+        "cv_mean": 0.816094,
+        "cv_std": 0.026546,
+        "selection_score": 0.816094,
+        "holdout_score": 0.806967,
+        "training_time": 1.3192,
+        "best_params": {
+          "n_estimators": 224,
+          "max_depth": 11,
+          "min_samples_split": 5,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.852746,
+          0.801698,
+          0.815393
+        ],
+        "cv_mean": 0.823279,
+        "cv_std": 0.021573,
+        "selection_score": 0.823279,
+        "holdout_score": 0.872658,
+        "training_time": 2.745,
+        "best_params": {
+          "n_estimators": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 4,
+          "subsample": 0.8205259076331565
+        }
+      },
+      {
+        "model_name": "hist_gradient_boosting_clf",
+        "display_name": "HistGradientBoosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.860297,
+          0.808121,
+          0.794196
+        ],
+        "cv_mean": 0.820871,
+        "cv_std": 0.028452,
+        "selection_score": 0.820871,
+        "holdout_score": 0.852283,
+        "training_time": 2.0665,
+        "best_params": {
+          "max_iter": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 5,
+          "min_samples_leaf": 30
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.827717,
+        "cv_mean": 0.827717,
+        "holdout_score": 0.845269,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.827717,
+        "cv_mean": 0.827717,
+        "holdout_score": 0.845269,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.836262,
+        "cv_mean": 0.836262,
+        "holdout_score": 0.837925,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.823279,
+    "best_individual_holdout_score": 0.872658,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.836262,
+    "best_ensemble_holdout_score": 0.837925,
+    "overall_winner": "ensemble_stacking",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.836262,
+    "overall_holdout_score": 0.837925,
+    "ensemble_improvement_cv": 0.012983,
+    "ensemble_improvement_holdout": -0.034733,
+    "llm_provider": "Fallback (Deterministic)",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf",
+      "hist_gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0771,
+    "training_time": 35.5555,
+    "total_time": 47.8066,
+    "timestamp": "2027-01-01 16:38:12",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf",
+        "hist_gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "Deterministic rule-based AutoML pipeline plan for classification task on 'income' (1000 rows, 15 cols). Standardized preprocessing, Optuna tuning (20 trials, 5 folds), and model fusion ensemble.",
+      "constraints": {},
+      "source": "deterministic_fallback",
+      "provider_used": "Fallback (Deterministic)",
+      "model_used": "rule_based_engine",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [
+        "Generated by deterministic rule-based planner (no LLM key required)."
+      ],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_deterministic_s123",
+    "secondary_metrics": {
+      "accuracy": 0.845,
+      "balanced_accuracy": 0.752602,
+      "roc_auc": 0.91215,
+      "f1_weighted": 0.837925
+    },
+    "llm_plan_audit": null,
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 88,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_model_only",
+    "seed": 123,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.856997,
+          0.812387,
+          0.78182
+        ],
+        "cv_mean": 0.817068,
+        "cv_std": 0.030869,
+        "selection_score": 0.817068,
+        "holdout_score": 0.824387,
+        "training_time": 2.124,
+        "best_params": {
+          "C": 6.107686573608484,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.852494,
+          0.789936,
+          0.805851
+        ],
+        "cv_mean": 0.816094,
+        "cv_std": 0.026546,
+        "selection_score": 0.816094,
+        "holdout_score": 0.806967,
+        "training_time": 1.841,
+        "best_params": {
+          "n_estimators": 224,
+          "max_depth": 11,
+          "min_samples_split": 5,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.852746,
+          0.801698,
+          0.815393
+        ],
+        "cv_mean": 0.823279,
+        "cv_std": 0.021573,
+        "selection_score": 0.823279,
+        "holdout_score": 0.872658,
+        "training_time": 2.9324,
+        "best_params": {
+          "n_estimators": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 4,
+          "subsample": 0.8205259076331565
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.837388,
+        "cv_mean": 0.837388,
+        "holdout_score": 0.843881,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.837388,
+        "cv_mean": 0.837388,
+        "holdout_score": 0.843881,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.833512,
+        "cv_mean": 0.833512,
+        "holdout_score": 0.837925,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.823279,
+    "best_individual_holdout_score": 0.872658,
+    "best_ensemble_model": "ensemble_soft_voting",
+    "best_ensemble_cv_score": 0.837388,
+    "best_ensemble_holdout_score": 0.843881,
+    "overall_winner": "ensemble_soft_voting",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.837388,
+    "overall_holdout_score": 0.843881,
+    "ensemble_improvement_cv": 0.014109,
+    "ensemble_improvement_holdout": -0.028777,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0899,
+    "training_time": 34.3655,
+    "total_time": 47.479,
+    "timestamp": "2027-01-01 16:39:00",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_llm_model_only_s123",
+    "secondary_metrics": {
+      "accuracy": 0.85,
+      "balanced_accuracy": 0.762806,
+      "roc_auc": 0.914448,
+      "f1_weighted": 0.843881
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 88,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_guided",
+    "seed": 123,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.856997,
+          0.812387,
+          0.78182
+        ],
+        "cv_mean": 0.817068,
+        "cv_std": 0.030869,
+        "selection_score": 0.817068,
+        "holdout_score": 0.824387,
+        "training_time": 2.2504,
+        "best_params": {
+          "C": 6.107686573608484,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.852494,
+          0.789936,
+          0.805851
+        ],
+        "cv_mean": 0.816094,
+        "cv_std": 0.026546,
+        "selection_score": 0.816094,
+        "holdout_score": 0.806967,
+        "training_time": 1.6867,
+        "best_params": {
+          "n_estimators": 224,
+          "max_depth": 11,
+          "min_samples_split": 5,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.852746,
+          0.801698,
+          0.815393
+        ],
+        "cv_mean": 0.823279,
+        "cv_std": 0.021573,
+        "selection_score": 0.823279,
+        "holdout_score": 0.872658,
+        "training_time": 3.0964,
+        "best_params": {
+          "n_estimators": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 4,
+          "subsample": 0.8205259076331565
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.837388,
+        "cv_mean": 0.837388,
+        "holdout_score": 0.843881,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.837388,
+        "cv_mean": 0.837388,
+        "holdout_score": 0.843881,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.833512,
+        "cv_mean": 0.833512,
+        "holdout_score": 0.837925,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.823279,
+    "best_individual_holdout_score": 0.872658,
+    "best_ensemble_model": "ensemble_soft_voting",
+    "best_ensemble_cv_score": 0.837388,
+    "best_ensemble_holdout_score": 0.843881,
+    "overall_winner": "ensemble_soft_voting",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.837388,
+    "overall_holdout_score": 0.843881,
+    "ensemble_improvement_cv": 0.014109,
+    "ensemble_improvement_holdout": -0.028777,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0739,
+    "training_time": 33.7639,
+    "total_time": 46.6345,
+    "timestamp": "2027-01-01 16:39:47",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_llm_guided_s123",
+    "secondary_metrics": {
+      "accuracy": 0.85,
+      "balanced_accuracy": 0.762806,
+      "roc_auc": 0.914448,
+      "f1_weighted": 0.843881
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 88,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "deterministic",
+    "seed": 456,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.826204,
+          0.840971,
+          0.816877
+        ],
+        "cv_mean": 0.828017,
+        "cv_std": 0.00992,
+        "selection_score": 0.828017,
+        "holdout_score": 0.833473,
+        "training_time": 0.9074,
+        "best_params": {
+          "C": 0.09886069002885628,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.76492,
+          0.824724,
+          0.825346
+        ],
+        "cv_mean": 0.804997,
+        "cv_std": 0.02834,
+        "selection_score": 0.804997,
+        "holdout_score": 0.832865,
+        "training_time": 1.1558,
+        "best_params": {
+          "n_estimators": 112,
+          "max_depth": 7,
+          "min_samples_split": 12,
+          "min_samples_leaf": 7
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.835443,
+          0.785926,
+          0.790998
+        ],
+        "cv_mean": 0.804122,
+        "cv_std": 0.022244,
+        "selection_score": 0.804122,
+        "holdout_score": 0.811533,
+        "training_time": 4.6386,
+        "best_params": {
+          "n_estimators": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 9,
+          "subsample": 0.9234093555365915
+        }
+      },
+      {
+        "model_name": "hist_gradient_boosting_clf",
+        "display_name": "HistGradientBoosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.830737,
+          0.81282,
+          0.819542
+        ],
+        "cv_mean": 0.821033,
+        "cv_std": 0.00739,
+        "selection_score": 0.821033,
+        "holdout_score": 0.806555,
+        "training_time": 1.9716,
+        "best_params": {
+          "max_iter": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 13,
+          "min_samples_leaf": 42
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.834168,
+        "cv_mean": 0.834168,
+        "holdout_score": 0.812657,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.834168,
+        "cv_mean": 0.834168,
+        "holdout_score": 0.812657,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.832708,
+        "cv_mean": 0.832708,
+        "holdout_score": 0.821721,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "logistic_regression",
+    "best_individual_cv_score": 0.828017,
+    "best_individual_holdout_score": 0.833473,
+    "best_ensemble_model": "ensemble_soft_voting",
+    "best_ensemble_cv_score": 0.834168,
+    "best_ensemble_holdout_score": 0.812657,
+    "overall_winner": "ensemble_soft_voting",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.834168,
+    "overall_holdout_score": 0.812657,
+    "ensemble_improvement_cv": 0.006151,
+    "ensemble_improvement_holdout": -0.020816,
+    "llm_provider": "Fallback (Deterministic)",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf",
+      "hist_gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0697,
+    "training_time": 37.8474,
+    "total_time": 51.162,
+    "timestamp": "2027-01-01 16:40:38",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf",
+        "hist_gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "Deterministic rule-based AutoML pipeline plan for classification task on 'income' (1000 rows, 15 cols). Standardized preprocessing, Optuna tuning (20 trials, 5 folds), and model fusion ensemble.",
+      "constraints": {},
+      "source": "deterministic_fallback",
+      "provider_used": "Fallback (Deterministic)",
+      "model_used": "rule_based_engine",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [
+        "Generated by deterministic rule-based planner (no LLM key required)."
+      ],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_deterministic_s456",
+    "secondary_metrics": {
+      "accuracy": 0.82,
+      "balanced_accuracy": 0.72226,
+      "roc_auc": 0.89404,
+      "f1_weighted": 0.812657
+    },
+    "llm_plan_audit": null,
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 88,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_model_only",
+    "seed": 456,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.826204,
+          0.840971,
+          0.816877
+        ],
+        "cv_mean": 0.828017,
+        "cv_std": 0.00992,
+        "selection_score": 0.828017,
+        "holdout_score": 0.833473,
+        "training_time": 0.9573,
+        "best_params": {
+          "C": 0.09886069002885628,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.76492,
+          0.824724,
+          0.825346
+        ],
+        "cv_mean": 0.804997,
+        "cv_std": 0.02834,
+        "selection_score": 0.804997,
+        "holdout_score": 0.832865,
+        "training_time": 1.5711,
+        "best_params": {
+          "n_estimators": 112,
+          "max_depth": 7,
+          "min_samples_split": 12,
+          "min_samples_leaf": 7
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.835443,
+          0.785926,
+          0.790998
+        ],
+        "cv_mean": 0.804122,
+        "cv_std": 0.022244,
+        "selection_score": 0.804122,
+        "holdout_score": 0.811533,
+        "training_time": 5.2992,
+        "best_params": {
+          "n_estimators": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 9,
+          "subsample": 0.9234093555365915
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.82264,
+        "cv_mean": 0.82264,
+        "holdout_score": 0.812657,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 1.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 0.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.82846,
+        "cv_mean": 0.82846,
+        "holdout_score": 0.833473,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.829822,
+        "cv_mean": 0.829822,
+        "holdout_score": 0.840794,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "logistic_regression",
+    "best_individual_cv_score": 0.828017,
+    "best_individual_holdout_score": 0.833473,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.829822,
+    "best_ensemble_holdout_score": 0.840794,
+    "overall_winner": "ensemble_stacking",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.829822,
+    "overall_holdout_score": 0.840794,
+    "ensemble_improvement_cv": 0.001805,
+    "ensemble_improvement_holdout": 0.007321,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0732,
+    "training_time": 36.1705,
+    "total_time": 48.3059,
+    "timestamp": "2027-01-01 16:41:27",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_llm_model_only_s456",
+    "secondary_metrics": {
+      "accuracy": 0.845,
+      "balanced_accuracy": 0.766387,
+      "roc_auc": 0.900933,
+      "f1_weighted": 0.840794
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "adult_census_income",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 14,
+    "n_features_transformed": 88,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_guided",
+    "seed": 456,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.826204,
+          0.840971,
+          0.816877
+        ],
+        "cv_mean": 0.828017,
+        "cv_std": 0.00992,
+        "selection_score": 0.828017,
+        "holdout_score": 0.833473,
+        "training_time": 0.8774,
+        "best_params": {
+          "C": 0.09886069002885628,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.76492,
+          0.824724,
+          0.825346
+        ],
+        "cv_mean": 0.804997,
+        "cv_std": 0.02834,
+        "selection_score": 0.804997,
+        "holdout_score": 0.832865,
+        "training_time": 1.2899,
+        "best_params": {
+          "n_estimators": 112,
+          "max_depth": 7,
+          "min_samples_split": 12,
+          "min_samples_leaf": 7
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.835443,
+          0.785926,
+          0.790998
+        ],
+        "cv_mean": 0.804122,
+        "cv_std": 0.022244,
+        "selection_score": 0.804122,
+        "holdout_score": 0.811533,
+        "training_time": 4.545,
+        "best_params": {
+          "n_estimators": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 9,
+          "subsample": 0.9234093555365915
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.82264,
+        "cv_mean": 0.82264,
+        "holdout_score": 0.812657,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 1.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 0.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.82846,
+        "cv_mean": 0.82846,
+        "holdout_score": 0.833473,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.829822,
+        "cv_mean": 0.829822,
+        "holdout_score": 0.840794,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "logistic_regression",
+    "best_individual_cv_score": 0.828017,
+    "best_individual_holdout_score": 0.833473,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.829822,
+    "best_ensemble_holdout_score": 0.840794,
+    "overall_winner": "ensemble_stacking",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.829822,
+    "overall_holdout_score": 0.840794,
+    "ensemble_improvement_cv": 0.001805,
+    "ensemble_improvement_holdout": 0.007321,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0677,
+    "training_time": 31.1921,
+    "total_time": 43.1852,
+    "timestamp": "2027-01-01 16:42:10",
+    "dataset_hash": "5b00264637dbfec3",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "income",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "adult_census_income_llm_guided_s456",
+    "secondary_metrics": {
+      "accuracy": 0.845,
+      "balanced_accuracy": 0.766387,
+      "roc_auc": 0.900933,
+      "f1_weighted": 0.840794
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "deterministic",
+    "seed": 42,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.615913,
+          0.546922,
+          0.552877
+        ],
+        "cv_mean": 0.571904,
+        "cv_std": 0.031214,
+        "selection_score": 0.571904,
+        "holdout_score": 0.601014,
+        "training_time": 0.1534,
+        "best_params": {
+          "C": 0.31489116479568624,
+          "solver": "lbfgs"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.615602,
+          0.608942,
+          0.559488
+        ],
+        "cv_mean": 0.594677,
+        "cv_std": 0.025031,
+        "selection_score": 0.594677,
+        "holdout_score": 0.700987,
+        "training_time": 1.2913,
+        "best_params": {
+          "n_estimators": 144,
+          "max_depth": 29,
+          "min_samples_split": 12,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.638378,
+          0.622298,
+          0.613642
+        ],
+        "cv_mean": 0.624773,
+        "cv_std": 0.010249,
+        "selection_score": 0.624773,
+        "holdout_score": 0.715386,
+        "training_time": 14.9229,
+        "best_params": {
+          "n_estimators": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 8,
+          "subsample": 0.8394633936788146
+        }
+      },
+      {
+        "model_name": "hist_gradient_boosting_clf",
+        "display_name": "HistGradientBoosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.609576,
+          0.612772,
+          0.541486
+        ],
+        "cv_mean": 0.587945,
+        "cv_std": 0.032877,
+        "selection_score": 0.587945,
+        "holdout_score": 0.666657,
+        "training_time": 7.3724,
+        "best_params": {
+          "max_iter": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 12,
+          "min_samples_leaf": 32
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.615386,
+        "cv_mean": 0.615386,
+        "holdout_score": 0.723353,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 1.0,
+          "hist_gradient_boosting_clf": 0.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.618449,
+        "cv_mean": 0.618449,
+        "holdout_score": 0.715386,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.626478,
+        "cv_mean": 0.626478,
+        "holdout_score": 0.695948,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.624773,
+    "best_individual_holdout_score": 0.715386,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.626478,
+    "best_ensemble_holdout_score": 0.695948,
+    "overall_winner": "ensemble_stacking",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.626478,
+    "overall_holdout_score": 0.695948,
+    "ensemble_improvement_cv": 0.001705,
+    "ensemble_improvement_holdout": -0.019437,
+    "llm_provider": "Fallback (Deterministic)",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf",
+      "hist_gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0012,
+    "training_time": 94.2172,
+    "total_time": 104.0187,
+    "timestamp": "2027-01-01 16:43:59",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf",
+        "hist_gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "Deterministic rule-based AutoML pipeline plan for classification task on 'quality' (1000 rows, 12 cols). Standardized preprocessing, Optuna tuning (20 trials, 5 folds), and model fusion ensemble.",
+      "constraints": {},
+      "source": "deterministic_fallback",
+      "provider_used": "Fallback (Deterministic)",
+      "model_used": "rule_based_engine",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [
+        "Generated by deterministic rule-based planner (no LLM key required)."
+      ],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_deterministic_s42",
+    "secondary_metrics": {
+      "accuracy": 0.715,
+      "balanced_accuracy": 0.345257,
+      "roc_auc": 0.863772,
+      "f1_weighted": 0.695948
+    },
+    "llm_plan_audit": null,
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_model_only",
+    "seed": 42,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.615913,
+          0.546922,
+          0.552877
+        ],
+        "cv_mean": 0.571904,
+        "cv_std": 0.031214,
+        "selection_score": 0.571904,
+        "holdout_score": 0.601014,
+        "training_time": 0.0602,
+        "best_params": {
+          "C": 0.31489116479568624,
+          "solver": "lbfgs"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.615602,
+          0.608942,
+          0.559488
+        ],
+        "cv_mean": 0.594677,
+        "cv_std": 0.025031,
+        "selection_score": 0.594677,
+        "holdout_score": 0.700987,
+        "training_time": 0.3798,
+        "best_params": {
+          "n_estimators": 144,
+          "max_depth": 29,
+          "min_samples_split": 12,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.638378,
+          0.622298,
+          0.613642
+        ],
+        "cv_mean": 0.624773,
+        "cv_std": 0.010249,
+        "selection_score": 0.624773,
+        "holdout_score": 0.715386,
+        "training_time": 11.6019,
+        "best_params": {
+          "n_estimators": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 8,
+          "subsample": 0.8394633936788146
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.616249,
+        "cv_mean": 0.616249,
+        "holdout_score": 0.706361,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 1.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.618449,
+        "cv_mean": 0.618449,
+        "holdout_score": 0.715386,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.619976,
+        "cv_mean": 0.619976,
+        "holdout_score": 0.709009,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.624773,
+    "best_individual_holdout_score": 0.715386,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.619976,
+    "best_ensemble_holdout_score": 0.709009,
+    "overall_winner": "gradient_boosting_clf",
+    "overall_winner_type": "individual",
+    "overall_cv_score": 0.624773,
+    "overall_holdout_score": 0.715386,
+    "ensemble_improvement_cv": -0.004797,
+    "ensemble_improvement_holdout": -0.006377,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.001,
+    "training_time": 45.2873,
+    "total_time": 74.2928,
+    "timestamp": "2027-01-01 16:45:13",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_llm_model_only_s42",
+    "secondary_metrics": {
+      "accuracy": 0.725,
+      "balanced_accuracy": 0.422061,
+      "roc_auc": 0.884964,
+      "f1_weighted": 0.715386
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_guided",
+    "seed": 42,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.615913,
+          0.546922,
+          0.552877
+        ],
+        "cv_mean": 0.571904,
+        "cv_std": 0.031214,
+        "selection_score": 0.571904,
+        "holdout_score": 0.601014,
+        "training_time": 0.1678,
+        "best_params": {
+          "C": 0.31489116479568624,
+          "solver": "lbfgs"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.615602,
+          0.608942,
+          0.559488
+        ],
+        "cv_mean": 0.594677,
+        "cv_std": 0.025031,
+        "selection_score": 0.594677,
+        "holdout_score": 0.700987,
+        "training_time": 1.5223,
+        "best_params": {
+          "n_estimators": 144,
+          "max_depth": 29,
+          "min_samples_split": 12,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.638378,
+          0.622298,
+          0.613642
+        ],
+        "cv_mean": 0.624773,
+        "cv_std": 0.010249,
+        "selection_score": 0.624773,
+        "holdout_score": 0.715386,
+        "training_time": 14.3149,
+        "best_params": {
+          "n_estimators": 144,
+          "learning_rate": 0.2536999076681772,
+          "max_depth": 8,
+          "subsample": 0.8394633936788146
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.616249,
+        "cv_mean": 0.616249,
+        "holdout_score": 0.706361,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 1.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.618449,
+        "cv_mean": 0.618449,
+        "holdout_score": 0.715386,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.619976,
+        "cv_mean": 0.619976,
+        "holdout_score": 0.709009,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.624773,
+    "best_individual_holdout_score": 0.715386,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.619976,
+    "best_ensemble_holdout_score": 0.709009,
+    "overall_winner": "gradient_boosting_clf",
+    "overall_winner_type": "individual",
+    "overall_cv_score": 0.624773,
+    "overall_holdout_score": 0.715386,
+    "ensemble_improvement_cv": -0.004797,
+    "ensemble_improvement_holdout": -0.006377,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0015,
+    "training_time": 73.3195,
+    "total_time": 101.6236,
+    "timestamp": "2027-01-01 16:46:55",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_llm_guided_s42",
+    "secondary_metrics": {
+      "accuracy": 0.725,
+      "balanced_accuracy": 0.422061,
+      "roc_auc": 0.884964,
+      "f1_weighted": 0.715386
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "deterministic",
+    "seed": 123,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.558451,
+          0.563105,
+          0.589453
+        ],
+        "cv_mean": 0.570336,
+        "cv_std": 0.01365,
+        "selection_score": 0.570336,
+        "holdout_score": 0.514259,
+        "training_time": 0.951,
+        "best_params": {
+          "C": 6.107686573608484,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.57827,
+          0.593047,
+          0.582574
+        ],
+        "cv_mean": 0.58463,
+        "cv_std": 0.006205,
+        "selection_score": 0.58463,
+        "holdout_score": 0.629365,
+        "training_time": 1.625,
+        "best_params": {
+          "n_estimators": 224,
+          "max_depth": 11,
+          "min_samples_split": 5,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.649058,
+          0.637243,
+          0.645662
+        ],
+        "cv_mean": 0.643988,
+        "cv_std": 0.004967,
+        "selection_score": 0.643988,
+        "holdout_score": 0.684717,
+        "training_time": 12.8406,
+        "best_params": {
+          "n_estimators": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 4,
+          "subsample": 0.8205259076331565
+        }
+      },
+      {
+        "model_name": "hist_gradient_boosting_clf",
+        "display_name": "HistGradientBoosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.584314,
+          0.616879,
+          0.628115
+        ],
+        "cv_mean": 0.609769,
+        "cv_std": 0.018575,
+        "selection_score": 0.609769,
+        "holdout_score": 0.646592,
+        "training_time": 7.9197,
+        "best_params": {
+          "max_iter": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 5,
+          "min_samples_leaf": 30
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.629177,
+        "cv_mean": 0.629177,
+        "holdout_score": 0.657456,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 1.0,
+          "hist_gradient_boosting_clf": 0.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.643683,
+        "cv_mean": 0.643683,
+        "holdout_score": 0.684717,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.63193,
+        "cv_mean": 0.63193,
+        "holdout_score": 0.6792,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.643988,
+    "best_individual_holdout_score": 0.684717,
+    "best_ensemble_model": "ensemble_weighted",
+    "best_ensemble_cv_score": 0.643683,
+    "best_ensemble_holdout_score": 0.684717,
+    "overall_winner": "gradient_boosting_clf",
+    "overall_winner_type": "individual",
+    "overall_cv_score": 0.643988,
+    "overall_holdout_score": 0.684717,
+    "ensemble_improvement_cv": -0.000305,
+    "ensemble_improvement_holdout": 0.0,
+    "llm_provider": "Fallback (Deterministic)",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf",
+      "hist_gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0,
+    "training_time": 100.3371,
+    "total_time": 138.4533,
+    "timestamp": "2027-01-01 16:49:13",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf",
+        "hist_gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "Deterministic rule-based AutoML pipeline plan for classification task on 'quality' (1000 rows, 12 cols). Standardized preprocessing, Optuna tuning (20 trials, 5 folds), and model fusion ensemble.",
+      "constraints": {},
+      "source": "deterministic_fallback",
+      "provider_used": "Fallback (Deterministic)",
+      "model_used": "rule_based_engine",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [
+        "Generated by deterministic rule-based planner (no LLM key required)."
+      ],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_deterministic_s123",
+    "secondary_metrics": {
+      "accuracy": 0.695,
+      "balanced_accuracy": 0.331973,
+      "roc_auc": 0.838349,
+      "f1_weighted": 0.684717
+    },
+    "llm_plan_audit": null,
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_model_only",
+    "seed": 123,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.558451,
+          0.563105,
+          0.589453
+        ],
+        "cv_mean": 0.570336,
+        "cv_std": 0.01365,
+        "selection_score": 0.570336,
+        "holdout_score": 0.514259,
+        "training_time": 0.9072,
+        "best_params": {
+          "C": 6.107686573608484,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.57827,
+          0.593047,
+          0.582574
+        ],
+        "cv_mean": 0.58463,
+        "cv_std": 0.006205,
+        "selection_score": 0.58463,
+        "holdout_score": 0.629365,
+        "training_time": 1.5929,
+        "best_params": {
+          "n_estimators": 224,
+          "max_depth": 11,
+          "min_samples_split": 5,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.649058,
+          0.637243,
+          0.645662
+        ],
+        "cv_mean": 0.643988,
+        "cv_std": 0.004967,
+        "selection_score": 0.643988,
+        "holdout_score": 0.684717,
+        "training_time": 11.8738,
+        "best_params": {
+          "n_estimators": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 4,
+          "subsample": 0.8205259076331565
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.634056,
+        "cv_mean": 0.634056,
+        "holdout_score": 0.655563,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 1.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.643683,
+        "cv_mean": 0.643683,
+        "holdout_score": 0.684717,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.63351,
+        "cv_mean": 0.63351,
+        "holdout_score": 0.687122,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.643988,
+    "best_individual_holdout_score": 0.684717,
+    "best_ensemble_model": "ensemble_weighted",
+    "best_ensemble_cv_score": 0.643683,
+    "best_ensemble_holdout_score": 0.684717,
+    "overall_winner": "gradient_boosting_clf",
+    "overall_winner_type": "individual",
+    "overall_cv_score": 0.643988,
+    "overall_holdout_score": 0.684717,
+    "ensemble_improvement_cv": -0.000305,
+    "ensemble_improvement_holdout": 0.0,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0006,
+    "training_time": 73.4853,
+    "total_time": 102.3368,
+    "timestamp": "2027-01-01 16:50:56",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_llm_model_only_s123",
+    "secondary_metrics": {
+      "accuracy": 0.695,
+      "balanced_accuracy": 0.331973,
+      "roc_auc": 0.838349,
+      "f1_weighted": 0.684717
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_guided",
+    "seed": 123,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.558451,
+          0.563105,
+          0.589453
+        ],
+        "cv_mean": 0.570336,
+        "cv_std": 0.01365,
+        "selection_score": 0.570336,
+        "holdout_score": 0.514259,
+        "training_time": 0.9752,
+        "best_params": {
+          "C": 6.107686573608484,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.57827,
+          0.593047,
+          0.582574
+        ],
+        "cv_mean": 0.58463,
+        "cv_std": 0.006205,
+        "selection_score": 0.58463,
+        "holdout_score": 0.629365,
+        "training_time": 1.7005,
+        "best_params": {
+          "n_estimators": 224,
+          "max_depth": 11,
+          "min_samples_split": 5,
+          "min_samples_leaf": 5
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.649058,
+          0.637243,
+          0.645662
+        ],
+        "cv_mean": 0.643988,
+        "cv_std": 0.004967,
+        "selection_score": 0.643988,
+        "holdout_score": 0.684717,
+        "training_time": 11.9635,
+        "best_params": {
+          "n_estimators": 224,
+          "learning_rate": 0.02646442689360642,
+          "max_depth": 4,
+          "subsample": 0.8205259076331565
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.634056,
+        "cv_mean": 0.634056,
+        "holdout_score": 0.655563,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.0,
+          "random_forest_clf": 0.0,
+          "gradient_boosting_clf": 1.0
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.643683,
+        "cv_mean": 0.643683,
+        "holdout_score": 0.684717,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.63351,
+        "cv_mean": 0.63351,
+        "holdout_score": 0.687122,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.643988,
+    "best_individual_holdout_score": 0.684717,
+    "best_ensemble_model": "ensemble_weighted",
+    "best_ensemble_cv_score": 0.643683,
+    "best_ensemble_holdout_score": 0.684717,
+    "overall_winner": "gradient_boosting_clf",
+    "overall_winner_type": "individual",
+    "overall_cv_score": 0.643988,
+    "overall_holdout_score": 0.684717,
+    "ensemble_improvement_cv": -0.000305,
+    "ensemble_improvement_holdout": 0.0,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.001,
+    "training_time": 71.4939,
+    "total_time": 100.4732,
+    "timestamp": "2027-01-01 16:52:36",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_llm_guided_s123",
+    "secondary_metrics": {
+      "accuracy": 0.695,
+      "balanced_accuracy": 0.331973,
+      "roc_auc": 0.838349,
+      "f1_weighted": 0.684717
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "deterministic",
+    "seed": 456,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.579433,
+          0.573237,
+          0.547939
+        ],
+        "cv_mean": 0.56687,
+        "cv_std": 0.013623,
+        "selection_score": 0.56687,
+        "holdout_score": 0.589649,
+        "training_time": 0.2659,
+        "best_params": {
+          "C": 0.09886069002885628,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.60763,
+          0.577947,
+          0.60415
+        ],
+        "cv_mean": 0.596576,
+        "cv_std": 0.013249,
+        "selection_score": 0.596576,
+        "holdout_score": 0.668941,
+        "training_time": 1.2488,
+        "best_params": {
+          "n_estimators": 112,
+          "max_depth": 7,
+          "min_samples_split": 12,
+          "min_samples_leaf": 7
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.652724,
+          0.624995,
+          0.602253
+        ],
+        "cv_mean": 0.626657,
+        "cv_std": 0.020638,
+        "selection_score": 0.626657,
+        "holdout_score": 0.65078,
+        "training_time": 20.6762,
+        "best_params": {
+          "n_estimators": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 9,
+          "subsample": 0.9234093555365915
+        }
+      },
+      {
+        "model_name": "hist_gradient_boosting_clf",
+        "display_name": "HistGradientBoosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.589105,
+          0.612336,
+          0.622736
+        ],
+        "cv_mean": 0.608059,
+        "cv_std": 0.014059,
+        "selection_score": 0.608059,
+        "holdout_score": 0.652747,
+        "training_time": 2.942,
+        "best_params": {
+          "max_iter": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 13,
+          "min_samples_leaf": 42
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.629852,
+        "cv_mean": 0.629852,
+        "holdout_score": 0.6717,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.629852,
+        "cv_mean": 0.629852,
+        "holdout_score": 0.6717,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.25,
+          "random_forest_clf": 0.25,
+          "gradient_boosting_clf": 0.25,
+          "hist_gradient_boosting_clf": 0.25
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.648857,
+        "cv_mean": 0.648857,
+        "holdout_score": 0.680792,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.626657,
+    "best_individual_holdout_score": 0.65078,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.648857,
+    "best_ensemble_holdout_score": 0.680792,
+    "overall_winner": "ensemble_stacking",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.648857,
+    "overall_holdout_score": 0.680792,
+    "ensemble_improvement_cv": 0.0222,
+    "ensemble_improvement_holdout": 0.030011,
+    "llm_provider": "Fallback (Deterministic)",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf",
+      "hist_gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0,
+    "training_time": 88.1241,
+    "total_time": 142.8301,
+    "timestamp": "2027-01-01 16:54:59",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf",
+        "hist_gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "Deterministic rule-based AutoML pipeline plan for classification task on 'quality' (1000 rows, 12 cols). Standardized preprocessing, Optuna tuning (20 trials, 5 folds), and model fusion ensemble.",
+      "constraints": {},
+      "source": "deterministic_fallback",
+      "provider_used": "Fallback (Deterministic)",
+      "model_used": "rule_based_engine",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [
+        "Generated by deterministic rule-based planner (no LLM key required)."
+      ],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_deterministic_s456",
+    "secondary_metrics": {
+      "accuracy": 0.7,
+      "balanced_accuracy": 0.339938,
+      "roc_auc": 0.838866,
+      "f1_weighted": 0.680792
+    },
+    "llm_plan_audit": null,
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_model_only",
+    "seed": 456,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.579433,
+          0.573237,
+          0.547939
+        ],
+        "cv_mean": 0.56687,
+        "cv_std": 0.013623,
+        "selection_score": 0.56687,
+        "holdout_score": 0.589649,
+        "training_time": 0.2209,
+        "best_params": {
+          "C": 0.09886069002885628,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.60763,
+          0.577947,
+          0.60415
+        ],
+        "cv_mean": 0.596576,
+        "cv_std": 0.013249,
+        "selection_score": 0.596576,
+        "holdout_score": 0.668941,
+        "training_time": 1.1602,
+        "best_params": {
+          "n_estimators": 112,
+          "max_depth": 7,
+          "min_samples_split": 12,
+          "min_samples_leaf": 7
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.652724,
+          0.624995,
+          0.602253
+        ],
+        "cv_mean": 0.626657,
+        "cv_std": 0.020638,
+        "selection_score": 0.626657,
+        "holdout_score": 0.65078,
+        "training_time": 20.8225,
+        "best_params": {
+          "n_estimators": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 9,
+          "subsample": 0.9234093555365915
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.626865,
+        "cv_mean": 0.626865,
+        "holdout_score": 0.670279,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.626865,
+        "cv_mean": 0.626865,
+        "holdout_score": 0.670279,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.645074,
+        "cv_mean": 0.645074,
+        "holdout_score": 0.67507,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.626657,
+    "best_individual_holdout_score": 0.65078,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.645074,
+    "best_ensemble_holdout_score": 0.67507,
+    "overall_winner": "ensemble_stacking",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.645074,
+    "overall_holdout_score": 0.67507,
+    "ensemble_improvement_cv": 0.018416,
+    "ensemble_improvement_holdout": 0.02429,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0007,
+    "training_time": 117.8264,
+    "total_time": 166.1995,
+    "timestamp": "2027-01-01 16:57:46",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_llm_model_only_s456",
+    "secondary_metrics": {
+      "accuracy": 0.695,
+      "balanced_accuracy": 0.332993,
+      "roc_auc": 0.838694,
+      "f1_weighted": 0.67507
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  },
+  {
+    "dataset_name": "winequality_red",
+    "rows_total": 1000,
+    "rows_train": 800,
+    "rows_holdout": 200,
+    "n_features_raw": 11,
+    "n_features_transformed": 11,
+    "problem_type": "classification",
+    "primary_metric": "f1_weighted",
+    "condition": "llm_guided",
+    "seed": 456,
+    "n_folds": 3,
+    "n_trials": 0,
+    "holdout_used_for_selection": false,
+    "candidate_models": [
+      {
+        "model_name": "logistic_regression",
+        "display_name": "Logistic Regression",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.579433,
+          0.573237,
+          0.547939
+        ],
+        "cv_mean": 0.56687,
+        "cv_std": 0.013623,
+        "selection_score": 0.56687,
+        "holdout_score": 0.589649,
+        "training_time": 0.2483,
+        "best_params": {
+          "C": 0.09886069002885628,
+          "solver": "saga"
+        }
+      },
+      {
+        "model_name": "random_forest_clf",
+        "display_name": "Random Forest",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.60763,
+          0.577947,
+          0.60415
+        ],
+        "cv_mean": 0.596576,
+        "cv_std": 0.013249,
+        "selection_score": 0.596576,
+        "holdout_score": 0.668941,
+        "training_time": 1.1486,
+        "best_params": {
+          "n_estimators": 112,
+          "max_depth": 7,
+          "min_samples_split": 12,
+          "min_samples_leaf": 7
+        }
+      },
+      {
+        "model_name": "gradient_boosting_clf",
+        "display_name": "Gradient Boosting",
+        "is_ensemble": false,
+        "status": "COMPLETED",
+        "cv_scores": [
+          0.652724,
+          0.624995,
+          0.602253
+        ],
+        "cv_mean": 0.626657,
+        "cv_std": 0.020638,
+        "selection_score": 0.626657,
+        "holdout_score": 0.65078,
+        "training_time": 21.3866,
+        "best_params": {
+          "n_estimators": 112,
+          "learning_rate": 0.01741283205775859,
+          "max_depth": 9,
+          "subsample": 0.9234093555365915
+        }
+      }
+    ],
+    "ensemble_candidates": [
+      {
+        "model_name": "ensemble_soft_voting",
+        "display_name": "Ensemble (Soft Voting)",
+        "is_ensemble": true,
+        "strategy": "soft_voting",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.626865,
+        "cv_mean": 0.626865,
+        "holdout_score": 0.670279,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_weighted",
+        "display_name": "Ensemble (Optimized Weights)",
+        "is_ensemble": true,
+        "strategy": "weighted_average",
+        "weights": {
+          "logistic_regression": 0.333333,
+          "random_forest_clf": 0.333333,
+          "gradient_boosting_clf": 0.333333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.626865,
+        "cv_mean": 0.626865,
+        "holdout_score": 0.670279,
+        "training_time": 0.0
+      },
+      {
+        "model_name": "ensemble_stacking",
+        "display_name": "Ensemble (Stacking)",
+        "is_ensemble": true,
+        "strategy": "stacking",
+        "weights": {
+          "logistic_regression": 0.3333,
+          "random_forest_clf": 0.3333,
+          "gradient_boosting_clf": 0.3333
+        },
+        "status": "COMPLETED",
+        "selection_score": 0.645074,
+        "cv_mean": 0.645074,
+        "holdout_score": 0.67507,
+        "training_time": 0.0
+      }
+    ],
+    "best_individual_model": "gradient_boosting_clf",
+    "best_individual_cv_score": 0.626657,
+    "best_individual_holdout_score": 0.65078,
+    "best_ensemble_model": "ensemble_stacking",
+    "best_ensemble_cv_score": 0.645074,
+    "best_ensemble_holdout_score": 0.67507,
+    "overall_winner": "ensemble_stacking",
+    "overall_winner_type": "ensemble",
+    "overall_cv_score": 0.645074,
+    "overall_holdout_score": 0.67507,
+    "ensemble_improvement_cv": 0.018416,
+    "ensemble_improvement_holdout": 0.02429,
+    "llm_provider": "Google Gemini",
+    "llm_recommended_models": [
+      "logistic_regression",
+      "random_forest_clf",
+      "gradient_boosting_clf"
+    ],
+    "llm_proposed_operations": [],
+    "operations_accepted": [],
+    "operations_rejected": [],
+    "llm_model_match": true,
+    "feature_engineering_time": 0.0005,
+    "training_time": 118.6542,
+    "total_time": 164.0632,
+    "timestamp": "2027-01-01 17:00:30",
+    "dataset_hash": "4a402cf041b025d4",
+    "git_commit": "c0fb2bc",
+    "cv_scoring": "f1_weighted",
+    "cv_direction": "maximize",
+    "holdout_metric": "f1_weighted",
+    "holdout_direction": "maximize",
+    "pipeline_plan": {
+      "problem_type": "classification",
+      "target_column": "quality",
+      "primary_metric": "f1_weighted",
+      "preprocessing_strategy": {
+        "numeric_imputation": "median",
+        "categorical_imputation": "most_frequent",
+        "scaling": "standard",
+        "max_categories": 20
+      },
+      "feature_operations": [],
+      "candidate_models": [
+        "logistic_regression",
+        "random_forest_clf",
+        "gradient_boosting_clf"
+      ],
+      "hyperparameter_strategy": {
+        "n_trials": 20,
+        "n_folds": 5,
+        "mode": "automl",
+        "sampler_seed": null
+      },
+      "ensemble_strategy": {
+        "enabled": true,
+        "strategies": [
+          "weighted_average",
+          "soft_voting",
+          "stacking"
+        ],
+        "meta_learner": null
+      },
+      "rationale": "",
+      "constraints": {},
+      "source": "llm",
+      "provider_used": "Google Gemini",
+      "model_used": "unknown",
+      "validation_status": "valid",
+      "validation_errors": [],
+      "validation_warnings": [],
+      "rejected_models": [],
+      "rejected_operations": [],
+      "fallback_reason": null
+    },
+    "benchmark_id": "winequality_red_llm_guided_s456",
+    "secondary_metrics": {
+      "accuracy": 0.695,
+      "balanced_accuracy": 0.332993,
+      "roc_auc": 0.838694,
+      "f1_weighted": 0.67507
+    },
+    "llm_plan_audit": {
+      "provider_requested": "gemini",
+      "provider_used": "Google Gemini",
+      "is_fallback": false,
+      "used_fallback_on_error": false,
+      "fallback_reason": null
+    },
+    "used_fallback_on_error": false,
+    "fold_safe_preprocessing": true
+  }
+]

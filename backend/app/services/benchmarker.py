@@ -254,7 +254,10 @@ class BenchmarkRunner:
                 if "ensemble_strategy" in plan_dict and isinstance(plan_dict["ensemble_strategy"], dict):
                     config.enable_ensemble = plan_dict["ensemble_strategy"].get("enabled", config.enable_ensemble)
 
-        # 6. Feature Engineering (fit exclusively on train split)
+        # 6. Validate operations and fit train-split reference FE/preprocessor
+        # (used only for summary metadata & downstream ensemble compatibility).
+        # Every CV fold and Optuna trial refits FE + preprocessing from scratch
+        # via FeatureSpec below so validation rows never leak across folds.
         t_fe_start = time.time()
         fe = FeatureEngineer(seed=config.seed)
         proposed_ops = config.custom_operations or []
@@ -265,7 +268,6 @@ class BenchmarkRunner:
         df_eng_train = fe.transform(df_train)
         fe_time = round(time.time() - t_fe_start, 4)
 
-        # 6. Preprocessing (fit exclusively on engineered train split)
         preprocessor = PreprocessingEngine()
         X_train, feature_names = preprocessor.build_and_fit(
             df_eng_train, config.target_column, profile["column_profiles"], config.problem_type,
@@ -284,7 +286,17 @@ class BenchmarkRunner:
             model_names = self.registry.get_fast_demo_models(config.problem_type)
             model_defs = self.registry.get_models(config.problem_type, model_names)
 
-        # 8. Train Candidate Models
+        # 8. Train Candidate Models with strict fold-safe CV preprocessing
+        from sklearn.pipeline import Pipeline as _SkPipeline
+        from app.services.fold_safe import FeatureSpec
+        feature_spec = FeatureSpec(
+            column_profiles=profile["column_profiles"],
+            target_column=config.target_column,
+            problem_type=config.problem_type,
+            operations=accepted_ops or None,
+            seed=config.seed,
+        )
+
         t_tr_start = time.time()
         trainer = TrainingManager(
             X_train=X_train_df,
@@ -299,9 +311,34 @@ class BenchmarkRunner:
             optimization_seed=config.seed,
             mode="fast",
             fast_demo=True,
+            feature_spec=feature_spec,
+            X_train_raw=df_train,
+            X_test_raw=df_test,
         )
         results: List[TrainingResult] = trainer.train_all()
         training_time = round(time.time() - t_tr_start, 4)
+
+        # Unwrap fold-safe Pipelines to bare estimators for ensemble evaluation
+        if trainer.fold_safe_cv:
+            synced_features = False
+            for r in results:
+                tm = r.trained_model
+                if isinstance(tm, _SkPipeline) and "model" in tm.named_steps:
+                    if not synced_features and "features" in tm.named_steps:
+                        feat_step = tm.named_steps["features"]
+                        _fe_step = getattr(feat_step, "feature_engineer_", None)
+                        if _fe_step is not None:
+                            _fe_step.rejected_operations = rejected_ops
+                            fe = _fe_step
+                        preprocessor = getattr(feat_step, "engine_", preprocessor)
+                        feature_names = list(getattr(preprocessor, "feature_names_out", feature_names))
+                        X_train = preprocessor.transform(df_train, target_column=config.target_column)
+                        X_test = preprocessor.transform(df_test, target_column=config.target_column)
+                        X_train_df = pd.DataFrame(X_train, columns=feature_names)
+                        X_test_df = pd.DataFrame(X_test, columns=feature_names)
+                        n_features_transformed = len(feature_names)
+                        synced_features = True
+                    r.trained_model = tm.named_steps["model"]
 
         # Process candidate model records
         candidate_records: List[Dict[str, Any]] = []
@@ -412,7 +449,18 @@ class BenchmarkRunner:
         total_time = round(time.time() - t_start, 4)
 
         # LLM advisory tracking
-        llm_provider = "Fallback (Deterministic)" if config.condition == "fallback" else "LLM-Assisted"
+        plan_prov = None
+        if config.pipeline_plan is not None:
+            if isinstance(config.pipeline_plan, dict):
+                plan_prov = config.pipeline_plan.get("provider_used") or config.pipeline_plan.get("source")
+            else:
+                plan_prov = getattr(config.pipeline_plan, "provider_used", None) or getattr(config.pipeline_plan, "source", None)
+        if config.condition in ("fallback", "deterministic"):
+            llm_provider = "Fallback (Deterministic)"
+        elif plan_prov:
+            llm_provider = str(plan_prov)
+        else:
+            llm_provider = "LLM-Assisted"
         llm_recs = [m.name for m in model_defs]
         llm_match = best_single_name in llm_recs
 

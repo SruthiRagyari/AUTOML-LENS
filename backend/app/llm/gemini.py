@@ -225,7 +225,8 @@ class GeminiProvider(LLMProvider):
 
     def _build_analysis_prompt(self, ctx: dict) -> str:
         """Build structured prompt for LLM dataset analysis."""
-        catalog = get_model_catalog()
+        clf_models = [m["name"] for m in get_model_catalog("classification")]
+        reg_models = [m["name"] for m in get_model_catalog("regression")]
         return f"""You are an expert AutoML system. Analyze this dataset profile and recommend an ML pipeline.
 
 Dataset Profile:
@@ -242,8 +243,8 @@ Dataset Profile:
 Columns (up to 30):
 {json.dumps(ctx.get('column_profiles', [])[:30], indent=2, default=str)}
 
-Available Classification Models: {json.dumps([m['name'] for m in catalog['classification']])}
-Available Regression Models: {json.dumps([m['name'] for m in catalog['regression']])}
+Available Classification Models: {json.dumps(clf_models)}
+Available Regression Models: {json.dumps(reg_models)}
 
 IMPORTANT: Return ONLY a valid JSON object with these exact keys:
 {{
