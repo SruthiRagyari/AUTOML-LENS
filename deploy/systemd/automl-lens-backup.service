@@ -1,0 +1,6 @@
+[Unit]
+Description=AutoML-Lens daily database and storage backup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/automl-lens/deploy/backup.sh

@@ -20,6 +20,9 @@ import sys
 
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["OPENAI_API_KEY"] = ""
+os.environ["LLM_PROVIDER"] = "fallback"
+os.environ["ADMIN_TOKEN"] = ""
+os.environ["DEBUG"] = "true"
 
 import pytest  # noqa: E402  (must follow the environment pinning above)
 

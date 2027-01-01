@@ -188,11 +188,70 @@ class OpenAICompatProvider(LLMProvider):
         if context_mode == "project" and experiment_context:
             system += f"\n\n[Active AutoML-Lens Project Context]:\n{json.dumps(experiment_context, indent=2, default=str)}"
 
-        messages = [{"role": "system", "content": system}]
-        if history:
-            for item in history[-10:]:
-                role = "user" if item.get("role") == "user" else "assistant"
-                messages.append({"role": role, "content": item.get("content", "")})
-
-        messages.append({"role": "user", "content": message})
+        messages = self._build_chat_messages(message, experiment_context, history, context_mode)
         return await self._call(messages, temperature=0.7)
+
+    def _build_chat_messages(self, message: str, experiment_context: Optional[dict],
+                             history: Optional[list], context_mode: str) -> list[dict]:
+        system = (
+            "You are a helpful, accurate, general-purpose AI assistant built into AutoML-Lens. "
+            "Answer questions on any normal topic - programming, science, math, writing, learning, "
+            "everyday life, data science, and machine learning. "
+            "When AutoML-Lens experiment context is provided, reference only the real numbers and "
+            "fields from that context and never invent metrics. "
+            "Format responses cleanly in Markdown using fenced code blocks with language tags for code."
+        )
+        if context_mode == "project" and experiment_context:
+            system += f"\n\n[Active AutoML-Lens Experiment Context]:\n{json.dumps(experiment_context, indent=2, default=str)}"
+
+        messages = [{"role": "system", "content": system}]
+        cleaned_history = []
+        if history:
+            for item in history[-30:]:
+                if not isinstance(item, dict):
+                    continue
+                content = str(item.get("content", "")).strip()
+                if not content:
+                    continue
+                role = "user" if str(item.get("role", "user")).strip().lower() == "user" else "assistant"
+                cleaned_history.append({"role": role, "content": content})
+
+        if cleaned_history and cleaned_history[-1]["role"] == "user" and cleaned_history[-1]["content"] == message.strip():
+            cleaned_history.pop()
+
+        messages.extend(cleaned_history)
+        messages.append({"role": "user", "content": message})
+        return messages
+
+    async def chat_stream(self, message: str, experiment_context: Optional[dict] = None,
+                          history: Optional[list] = None, context_mode: str = "general", **kwargs):
+        messages = self._build_chat_messages(message, experiment_context, history, context_mode)
+        async with httpx.AsyncClient(timeout=120) as client:
+            async with client.stream(
+                "POST",
+                f"{self.base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": self.model,
+                    "messages": messages,
+                    "temperature": 0.7,
+                    "stream": True,
+                },
+            ) as resp:
+                resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        payload = json.loads(data)
+                        delta = payload["choices"][0].get("delta", {}).get("content", "")
+                        if delta:
+                            yield delta
+                    except (ValueError, KeyError, IndexError):
+                        continue

@@ -45,7 +45,6 @@ export default function Reports() {
   return (
     <div className="page-container">
       <div className="netflix-hero-banner" style={{ padding: '40px 36px', marginBottom: '32px' }}>
-        <div className="hero-pill-badge">Reports & Artifacts</div>
         <h1 className="hero-title" style={{ fontSize: '36px' }}>Reports & Benchmarks</h1>
         <p className="hero-desc" style={{ fontSize: '16px', maxWidth: '650px' }}>
           Explore the standalone multi-seed benchmark report comparing deterministic
@@ -111,7 +110,7 @@ export default function Reports() {
                   Primary Metric: <strong style={{ color: '#fff' }}>{dsInfo.primary_metric}</strong>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                <div className="responsive-grid-2">
                   <div style={{ background: '#111', padding: '12px', borderRadius: 'var(--radius-sm)' }}>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Deterministic Mean</div>
                     <div style={{ fontSize: '16px', fontWeight: '800', color: '#fff', marginTop: '4px' }}>

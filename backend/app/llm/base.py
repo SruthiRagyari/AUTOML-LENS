@@ -223,6 +223,15 @@ class LLMProvider(ABC):
         """Answer a user question in general mode or using experiment context."""
         ...
 
+    async def chat_stream(self, message: str, experiment_context: Optional[dict] = None,
+                          history: Optional[list] = None, context_mode: str = "general", **kwargs):
+        """Yield reply text chunks incrementally."""
+        text = await self.chat(
+            message, experiment_context, history=history, context_mode=context_mode, **kwargs
+        )
+        if text:
+            yield text
+
     @abstractmethod
     def get_provider_name(self) -> str:
         """Return the display name of this provider."""

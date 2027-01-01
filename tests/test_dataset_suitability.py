@@ -8,6 +8,7 @@ experiment is *told* so, and a metric shown in the results table is the metric
 that was actually computed - never whichever number happened to come first in
 a dictionary.
 """
+from conftest import authenticate_test_client
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
 
@@ -44,6 +45,7 @@ def client(tmp_path_factory):
 
     try:
         with TestClient(app) as test_client:
+            authenticate_test_client(test_client, 'test_dataset_suitability_py@example.com')
             yield test_client
     finally:
         for key, value in saved.items():

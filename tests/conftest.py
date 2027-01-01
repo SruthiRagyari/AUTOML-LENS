@@ -51,3 +51,23 @@ PRODUCTION_BASELINE = snapshot_production_state()
 def production_baseline():
     """The live DB/storage fingerprint taken before the suite started."""
     return PRODUCTION_BASELINE
+
+
+def authenticate_test_client(client, email: str = "suite_user@example.com", password: str = "TestSuitePass123!"):
+    """Register (or sign in) a real test user and attach its CSRF header.
+
+    Every dataset, experiment, report, and chat route requires a real logged-in
+    session and CSRF token. Using this helper keeps legacy ML/pipeline tests
+    running strictly through the real authentication stack with zero backdoors.
+    """
+    r = client.post(
+        "/api/auth/register",
+        json={"email": email, "password": password, "display_name": "Test User"},
+    )
+    if r.status_code == 409:
+        r = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert r.status_code == 200, f"Test auth failed: {r.status_code} {r.text}"
+    csrf = r.json().get("csrf_token", "")
+    if csrf:
+        client.headers["X-CSRF-Token"] = csrf
+    return client

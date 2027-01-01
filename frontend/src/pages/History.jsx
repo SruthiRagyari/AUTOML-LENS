@@ -36,7 +36,7 @@ export default function History() {
   return (
     <div className="page">
       <div className="page-header">
-        <div><h1>Experiment History</h1><p>All past AutoML experiments</p></div>
+        <div><h1>History</h1><p>Your past experiments</p></div>
         <div style={{ display: 'flex', gap: 8 }}>
           {['all', 'completed', 'training', 'failed', 'created'].map(f => (
             <button key={f} className={`btn btn-sm${filter === f ? ' btn-primary' : ''}`} onClick={() => setFilter(f)}
@@ -74,7 +74,7 @@ export default function History() {
 
       {error && <div className="alert alert-danger">{error}</div>}
       {loading ? <LoadingSpinner /> : filtered.length === 0 ? (
-        <EmptyState icon="📭" title="No experiments found" description={filter === 'all' ? 'Create your first experiment from the dashboard.' : `No ${filter} experiments.`} />
+        <EmptyState title="No experiments found" description={filter === 'all' ? 'Create your first experiment from the dashboard.' : `No ${filter} experiments.`} />
       ) : (
         <div className="card">
           <div className="table-container">

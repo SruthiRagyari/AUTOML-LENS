@@ -19,6 +19,7 @@ import {
 import { api } from '../services/api'
 import StatusBadge from '../components/Common/StatusBadge'
 import LoadingSpinner from '../components/Common/LoadingSpinner'
+import SuitabilityReport from '../components/Dashboard/SuitabilityReport'
 
 const DEFAULT_METRICS = {
   classification: ['accuracy', 'f1_weighted', 'precision_weighted', 'recall_weighted', 'balanced_accuracy', 'roc_auc'],
@@ -37,68 +38,6 @@ function columnNamesFromProfile(profile) {
   return (profile?.column_profiles || [])
     .map((cp) => cp?.name)
     .filter(Boolean)
-}
-
-function SuitabilityReport({ suit }) {
-  if (!suit) return null
-  const t = suit.target || {}
-  const blocking = suit.blocking_issues || []
-  const warnings = [...(suit.warnings || []), ...(suit.warnings_from_profile || [])]
-  const types = suit.column_type_summary || {}
-
-  return (
-    <div className="netflix-card" style={{ marginTop: 16, border: suit.suitable ? '1px solid var(--success)' : '1px solid var(--danger)' }}>
-      <h3 style={{ fontSize: '16px', fontWeight: '800', marginBottom: '12px' }}>Dataset Readiness</h3>
-
-      <div style={{ padding: '12px', borderRadius: 'var(--radius-sm)', marginBottom: '16px', background: suit.suitable ? 'var(--success-bg)' : 'var(--danger-bg)', border: `1px solid ${suit.suitable ? 'var(--success)' : 'var(--danger)'}` }}>
-        <div style={{ fontWeight: '800', fontSize: '14px', color: suit.suitable ? 'var(--success)' : 'var(--danger)' }}>
-          {suit.suitable
-            ? `✅ Suitable for AutoML (Detected task: ${suit.task_type || 'Classification/Regression'})`
-            : '⛔ Dataset cannot be used yet. Resolve blocking issues below.'}
-        </div>
-        {suit.task_reason && (
-          <div style={{ fontSize: 12, marginTop: 4, color: '#e0e0e0' }}>{suit.task_reason}</div>
-        )}
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
-        <div style={{ background: '#111', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Rows</div>
-          <div style={{ fontSize: '16px', fontWeight: '800' }}>{suit.rows?.toLocaleString()}</div>
-        </div>
-        <div style={{ background: '#111', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Columns</div>
-          <div style={{ fontSize: '16px', fontWeight: '800' }}>{suit.columns}</div>
-        </div>
-        <div style={{ background: '#111', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Usable Features</div>
-          <div style={{ fontSize: '16px', fontWeight: '800' }}>{suit.usable_feature_count}</div>
-        </div>
-        <div style={{ background: '#111', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Missing Cells</div>
-          <div style={{ fontSize: '16px', fontWeight: '800' }}>{pctText(suit.total_missing_percentage)}</div>
-        </div>
-      </div>
-
-      {blocking.length > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--danger)', marginBottom: '4px' }}>Blocking Issues:</div>
-          <ul style={{ margin: 0, paddingLeft: 20, fontSize: 12, lineHeight: 1.6, color: 'var(--danger)' }}>
-            {blocking.map((b, i) => <li key={i}>{b}</li>)}
-          </ul>
-        </div>
-      )}
-
-      {warnings.length > 0 && (
-        <div>
-          <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--warning)', marginBottom: '4px' }}>Warnings:</div>
-          <ul style={{ margin: 0, paddingLeft: 20, fontSize: 12, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
-            {warnings.map((w, i) => <li key={i}>{w}</li>)}
-          </ul>
-        </div>
-      )}
-    </div>
-  )
 }
 
 export default function Dashboard() {
@@ -138,6 +77,10 @@ export default function Dashboard() {
     const params = new URLSearchParams(location.search)
     if (params.get('new') === '1') {
       setShowForm(true)
+      const preselectId = params.get('dataset_id')
+      if (preselectId) {
+        selectExistingDataset(Number(preselectId))
+      }
     }
   }, [location.search])
 
@@ -181,14 +124,62 @@ export default function Dashboard() {
     }
   }
 
-  const MAX_DATASET_SIZE_BYTES = 1024 * 1024 * 1024 // 1 GB
+  const MAX_DATASET_SIZE_BYTES = 50 * 1024 * 1024 // 50 MB
+
+  const prepareDatasetForForm = async (ds) => {
+    setUploadedDataset(ds)
+    const profRes = await api.profileDataset(ds.id)
+    const profile = profRes.data || {}
+    setProfileData(profile)
+
+    let cols = columnNamesFromProfile(profile)
+    if (cols.length === 0) {
+      try {
+        const colRes = await api.getColumns(ds.id)
+        cols = colRes.data?.columns || []
+      } catch (colErr) {
+        console.error('Column list fallback failed:', colErr)
+      }
+    }
+    setColumns(cols)
+
+    const suggested = profile.suggested_target
+    const initialTarget = cols.includes(suggested) ? suggested : ''
+    const initialType = profile.suggested_problem_type || 'auto'
+    const baseName = (ds.original_filename || ds.filename || `Dataset ${ds.id}`).replace(/\.[^/.]+$/, '')
+
+    setForm((prev) => ({
+      ...prev,
+      name: `${baseName} Experiment`,
+      target_column: initialTarget,
+      problem_type: initialType,
+    }))
+
+    setStep(2)
+    checkSuitability(ds.id, initialTarget, initialType)
+  }
+
+  const selectExistingDataset = async (dsId) => {
+    if (!dsId) return
+    setUploading(true)
+    setError(null)
+    try {
+      const dsRes = await api.getDataset(dsId)
+      await prepareDatasetForForm(dsRes.data)
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not load selected dataset.')
+      setStep(1)
+    } finally {
+      setUploading(false)
+    }
+  }
 
   // Upload handling
   const onDrop = useCallback(async (acceptedFiles, fileRejections) => {
     if (fileRejections && fileRejections.length > 0) {
       const rej = fileRejections[0]
       if (rej.errors?.some((e) => e.code === 'file-too-large')) {
-        setError('Dataset exceeds the maximum allowed size of 1 GB.')
+        setError('Dataset exceeds the maximum allowed size of 50 MB.')
       } else {
         setError(rej.errors?.[0]?.message || 'File rejected')
       }
@@ -197,7 +188,7 @@ export default function Dashboard() {
     if (!acceptedFiles || acceptedFiles.length === 0) return
     const file = acceptedFiles[0]
     if (file.size > MAX_DATASET_SIZE_BYTES) {
-      setError('Dataset exceeds the maximum allowed size of 1 GB.')
+      setError('Dataset exceeds the maximum allowed size of 50 MB.')
       return
     }
     setUploading(true)
@@ -328,9 +319,6 @@ export default function Dashboard() {
       {/* Featured Netflix Hero Banner */}
       {latestCompleted ? (
         <div className="netflix-hero-banner" style={{ marginBottom: '36px' }}>
-          <div className="hero-pill-badge">
-            <FiCheckCircle /> Top Performing Experiment
-          </div>
           <h1 className="hero-title">{latestCompleted.name || `Experiment #${latestCompleted.id}`}</h1>
           <p className="hero-desc">
             Evaluated on <strong>{datasetsById[latestCompleted.dataset_id]?.original_filename || 'Tabular Data'}</strong> · Target: <strong>{latestCompleted.target_column}</strong> ({latestCompleted.problem_type})
@@ -341,7 +329,7 @@ export default function Dashboard() {
               className="btn-netflix-primary"
               onClick={() => navigate(`/experiment/${latestCompleted.id}`)}
             >
-              <FiPlay /> View Experiment & Results
+              <FiPlay /> View results
             </button>
             <button
               className="btn-netflix-secondary"
@@ -353,11 +341,9 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="netflix-hero-banner" style={{ marginBottom: '36px' }}>
-          <div className="hero-pill-badge">AutoML-Lens Studio</div>
           <h1 className="hero-title">Start Machine Learning</h1>
           <p className="hero-desc">
-            Launch end-to-end automated machine learning with LLM-guided pipeline planning,
-            hyperparameter optimization, and explainable AI.
+            Upload a CSV, pick a target column, train models, and make predictions.
           </p>
           <div className="hero-actions">
             <button
@@ -378,7 +364,7 @@ export default function Dashboard() {
 
       {/* Filter and Search Controls */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', maxWidth: '100%' }}>
           <button
             className={`btn-netflix-secondary ${filterType === 'all' ? 'active' : ''}`}
             onClick={() => setFilterType('all')}
@@ -409,8 +395,8 @@ export default function Dashboard() {
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <div style={{ position: 'relative', width: '240px' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', width: '100%', maxWidth: '360px' }}>
+          <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0 }}>
             <FiSearch style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
             <input
               type="text"
@@ -544,6 +530,32 @@ export default function Dashboard() {
 
               {step === 1 && (
                 <div>
+                  {Object.keys(datasetsById).length > 0 && (
+                    <div style={{ marginBottom: '18px' }}>
+                      <label htmlFor="existing-dataset-select" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px', color: '#e5e5e5' }}>
+                        Use an existing dataset
+                      </label>
+                      <select
+                        id="existing-dataset-select"
+                        className="netflix-select"
+                        defaultValue=""
+                        disabled={uploading}
+                        onChange={(e) => {
+                          if (e.target.value) selectExistingDataset(Number(e.target.value))
+                        }}
+                      >
+                        <option value="">Select one of your uploaded datasets...</option>
+                        {Object.values(datasetsById).map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.original_filename || d.filename} ({Number(d.rows || 0).toLocaleString()} rows)
+                          </option>
+                        ))}
+                      </select>
+                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '10px' }}>
+                        Or upload a new CSV or Excel file below:
+                      </p>
+                    </div>
+                  )}
                   <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '16px' }}>
                     Upload a CSV or Excel dataset to begin the automated machine learning workflow.
                   </p>
@@ -580,7 +592,7 @@ export default function Dashboard() {
 
                   <SuitabilityReport suit={suitability} />
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '16px' }}>
+                  <div className="responsive-grid-2">
                     <div>
                       <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
                         Experiment Name *

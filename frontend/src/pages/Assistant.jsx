@@ -1,105 +1,109 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { useMatch } from 'react-router-dom'
 import {
-  FiMessageSquare,
+  FiCheck,
+  FiCopy,
+  FiEdit2,
+  FiMenu,
+  FiPlus,
+  FiRefreshCw,
   FiSend,
+  FiSquare,
   FiTrash2,
-  FiRotateCcw,
-  FiCpu,
-  FiInfo,
-  FiCheck
+  FiX,
 } from 'react-icons/fi'
-import ReactMarkdown from 'react-markdown'
 import { api } from '../services/api'
-import CodeBlock from '../components/Common/CodeBlock'
-import LoadingSpinner from '../components/Common/LoadingSpinner'
+import { useChat } from '../context/ChatContext'
+import MarkdownMessage from '../components/Common/MarkdownMessage'
 
-const SAMPLE_PROMPTS = [
-  'What is quantum computing?',
-  'Explain Python decorators with a code example',
-  'Write a Python function to reverse a string',
-  'What is the difference between AI and ML?',
-  'Give me a recipe for pasta',
-  'How does AutoML-Lens prevent data leakage in holdout evaluation?',
-  'Explain how Optuna Bayesian optimization works',
+const QUICK_PROMPTS = [
+  'Weather in Tirupati',
+  'Write a Python function to check palindromes',
+  'Explain how Wi-Fi works in simple words',
+  'Give me 3 quick dinner ideas',
 ]
 
 export default function Assistant() {
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      content:
-        'Hello! I am your general-purpose AI assistant. I can help you with anything — programming, machine learning, mathematics, interview prep, science, cooking recipes, or explaining your AutoML-Lens experiments. Ask me whatever you like!',
-    },
-  ])
-  const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [contextMode, setContextMode] = useState('general')
+  const {
+    conversations,
+    activeConversation,
+    activeId,
+    streaming,
+    providerName,
+    isFallback,
+    selectedExperimentId,
+    setSelectedExperimentId,
+    useExperimentContext,
+    setUseExperimentContext,
+    newConversation,
+    selectConversation,
+    renameConversation,
+    deleteConversation,
+    searchConversations,
+    searchQuery,
+    messages,
+    sendMessage,
+    stopStreaming,
+    regenerateLast,
+  } = useChat()
+
+  const expMatch = useMatch('/experiment/:id')
+  const routeExpId = expMatch?.params?.id || ''
+
   const [experiments, setExperiments] = useState([])
-  const [selectedExpId, setSelectedExpId] = useState('')
-  const [activeProvider, setActiveProvider] = useState('Active Provider')
+  const [input, setInput] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [editingId, setEditingId] = useState(null)
+  const [editingTitle, setEditingTitle] = useState('')
+  const [copiedId, setCopiedId] = useState(null)
+  const messagesContainerRef = useRef(null)
   const messagesEndRef = useRef(null)
+  const stickToBottomRef = useRef(true)
+  const textareaRef = useRef(null)
 
   useEffect(() => {
-    loadExperiments()
+    api
+      .listExperiments()
+      .then((res) => {
+        const list = res.data?.experiments || res.data || []
+        setExperiments(Array.isArray(list) ? list : [])
+      })
+      .catch(() => setExperiments([]))
   }, [])
 
   useEffect(() => {
-    scrollToBottom()
-  }, [messages])
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
-
-  const loadExperiments = async () => {
-    try {
-      const res = await api.listExperiments()
-      setExperiments(res.data?.experiments || res.data || [])
-      if (res.data?.length > 0) setSelectedExpId(String(res.data[0].id))
-    } catch (err) {
-      console.error('Failed to load experiments:', err)
+    if (routeExpId) {
+      setSelectedExperimentId(routeExpId)
     }
+  }, [routeExpId, setSelectedExperimentId])
+
+
+  useEffect(() => {
+    if (stickToBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth' })
+    }
+  }, [messages, streaming])
+
+  const handleScroll = () => {
+    const el = messagesContainerRef.current
+    if (!el) return
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+    stickToBottomRef.current = distance < 80
   }
 
-  const handleSend = async (textToSend) => {
-    const text = typeof textToSend === 'string' ? textToSend : input
-    if (!text.trim() || loading) return
+  const effectiveExpId = selectedExperimentId || routeExpId || ''
+  const contextOptions = {
+    experimentId: useExperimentContext && effectiveExpId ? effectiveExpId : null,
+    contextMode: useExperimentContext && effectiveExpId ? 'project' : 'general',
+  }
 
-    const newMessages = [...messages, { role: 'user', content: text.trim() }]
-    setMessages(newMessages)
+  const handleSend = async (textOverride) => {
+    const text = typeof textOverride === 'string' ? textOverride : input
+    if (!text.trim() || streaming) return
+    stickToBottomRef.current = true
     setInput('')
-    setLoading(true)
-
-    try {
-      const history = newMessages
-        .slice(-10)
-        .map((m) => ({ role: m.role, content: m.content }))
-
-      const expId = contextMode === 'project' && selectedExpId ? Number(selectedExpId) : null
-      const res = await api.chat(text.trim(), expId, contextMode, history)
-
-      setActiveProvider(res.data.provider || 'AI Provider')
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: res.data.response || 'No response returned.',
-          is_fallback: res.data.is_fallback,
-          context_mode: res.data.context_mode,
-        },
-      ])
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'I apologize, but I encountered an error communicating with the AI service. Please verify your backend server.',
-          error: true,
-        },
-      ])
-    } finally {
-      setLoading(false)
-    }
+    if (textareaRef.current) textareaRef.current.style.height = 'auto'
+    await sendMessage(text, contextOptions)
   }
 
   const handleKeyDown = (e) => {
@@ -109,178 +113,312 @@ export default function Assistant() {
     }
   }
 
-  const clearChat = () => {
-    setMessages([
-      {
-        role: 'assistant',
-        content: 'Conversation cleared. How can I help you now?',
-      },
-    ])
+  const handleInputChange = (e) => {
+    setInput(e.target.value)
+    e.target.style.height = 'auto'
+    e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`
   }
 
+  const startRename = (conv) => {
+    setEditingId(conv.id)
+    setEditingTitle(conv.title)
+  }
+
+  const saveRename = () => {
+    if (editingId && editingTitle.trim()) {
+      renameConversation(editingId, editingTitle)
+    }
+    setEditingId(null)
+    setEditingTitle('')
+  }
+
+  const handleCopy = async (id, content) => {
+    try {
+      await navigator.clipboard.writeText(content)
+      setCopiedId(id)
+      setTimeout(() => setCopiedId(null), 1800)
+    } catch {
+      // Ignore clipboard failures
+    }
+  }
+
+  const lastAssistantIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') return i
+    }
+    return -1
+  })()
+
   return (
-    <div className="page-container">
-      {/* Top Header / Mode Switcher */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '28px', fontWeight: '900', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <FiCpu style={{ color: 'var(--netflix-red)' }} />
-            <span>AI Assistant</span>
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
-            General-purpose AI assistant powered by Gemini / OpenAI with optional AutoML project context
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ display: 'flex', background: '#111', padding: '3px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
-            <button
-              className={`btn-netflix-ghost ${contextMode === 'general' ? 'active' : ''}`}
-              onClick={() => setContextMode('general')}
-              style={{
-                padding: '6px 14px',
-                fontSize: '13px',
-                fontWeight: '700',
-                background: contextMode === 'general' ? 'var(--netflix-red)' : 'transparent',
-                color: '#fff',
-                borderRadius: '4px',
-              }}
-            >
-              GENERAL
-            </button>
-            <button
-              className={`btn-netflix-ghost ${contextMode === 'project' ? 'active' : ''}`}
-              onClick={() => setContextMode('project')}
-              style={{
-                padding: '6px 14px',
-                fontSize: '13px',
-                fontWeight: '700',
-                background: contextMode === 'project' ? 'var(--netflix-red)' : 'transparent',
-                color: '#fff',
-                borderRadius: '4px',
-              }}
-            >
-              PROJECT CONTEXT
-            </button>
-          </div>
-
-          {contextMode === 'project' && experiments.length > 0 && (
-            <select
-              className="netflix-select"
-              value={selectedExpId}
-              onChange={(e) => setSelectedExpId(e.target.value)}
-              style={{ width: '200px', padding: '6px 10px', fontSize: '13px' }}
-            >
-              {experiments.map((e) => (
-                <option key={e.id} value={e.id}>
-                  Exp #{e.id}: {e.name || `Experiment ${e.id}`}
-                </option>
-              ))}
-            </select>
-          )}
-
+    <div className="chatgpt-shell">
+      <aside className={`chatgpt-sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="chatgpt-sidebar-top">
           <button
-            className="btn-netflix-ghost"
-            onClick={clearChat}
-            title="Clear Conversation"
-            style={{ padding: '8px', fontSize: '16px' }}
+            type="button"
+            className="chatgpt-new-btn"
+            onClick={() => {
+              newConversation()
+              setSidebarOpen(false)
+            }}
           >
-            <FiTrash2 />
+            <FiPlus />
+            <span>New chat</span>
+          </button>
+          <button
+            type="button"
+            className="chatgpt-icon-btn chatgpt-mobile-close"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close conversation list"
+          >
+            <FiX />
           </button>
         </div>
-      </div>
 
-      {/* Suggestion Chips */}
-      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '12px', marginBottom: '16px' }}>
-        {SAMPLE_PROMPTS.map((prompt) => (
-          <button
-            key={prompt}
-            className="btn-netflix-secondary"
-            style={{ fontSize: '12px', padding: '6px 14px', whiteSpace: 'nowrap' }}
-            onClick={() => handleSend(prompt)}
-          >
-            {prompt}
-          </button>
-        ))}
-      </div>
+        <input
+          type="search"
+          className="chat-search-input"
+          placeholder="Search chats..."
+          aria-label="Search conversations"
+          value={searchQuery || ''}
+          onChange={(e) => searchConversations(e.target.value)}
+        />
+        <div className="chatgpt-conv-list" role="list">
+          {conversations.map((conv) => {
+            const isActive = conv.id === activeId
+            const isEditing = editingId === conv.id
+            return (
+              <div
+                key={conv.id}
+                role="listitem"
+                className={`chatgpt-conv-item ${isActive ? 'active' : ''}`}
+              >
+                {isEditing ? (
+                  <input
+                    className="chatgpt-rename-input"
+                    value={editingTitle}
+                    onChange={(e) => setEditingTitle(e.target.value)}
+                    onBlur={saveRename}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveRename()
+                      if (e.key === 'Escape') {
+                        setEditingId(null)
+                        setEditingTitle('')
+                      }
+                    }}
+                    autoFocus
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="chatgpt-conv-title"
+                    onClick={() => {
+                      selectConversation(conv.id)
+                      setSidebarOpen(false)
+                    }}
+                    title={conv.title}
+                  >
+                    {conv.title}
+                  </button>
+                )}
 
-      {/* Chat Messages Container */}
-      <div className="chat-container">
-        <div className="chat-messages">
-          {messages.map((m, idx) => (
-            <div key={idx} className={`message-row ${m.role}`}>
-              <div className={`message-avatar ${m.role}`}>
-                {m.role === 'user' ? 'U' : 'AI'}
-              </div>
-              <div className={`message-bubble ${m.role}`}>
-                <ReactMarkdown
-                  components={{
-                    code({ node, inline, className, children, ...props }) {
-                      const match = /language-(\w+)/.exec(className || '')
-                      return !inline ? (
-                        <CodeBlock
-                          code={String(children).replace(/\n$/, '')}
-                          language={match ? match[1] : ''}
-                        />
-                      ) : (
-                        <code className="inline-code" {...props}>
-                          {children}
-                        </code>
-                      )
-                    },
-                  }}
-                >
-                  {m.content}
-                </ReactMarkdown>
-
-                {m.is_fallback && (
-                  <div style={{ fontSize: '11px', color: 'var(--warning)', marginTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '6px' }}>
-                    Note: Running in honest deterministic fallback mode (no LLM API key configured).
+                {!isEditing && (
+                  <div className="chatgpt-conv-actions">
+                    <button
+                      type="button"
+                      className="chatgpt-icon-btn"
+                      onClick={() => startRename(conv)}
+                      aria-label={`Rename ${conv.title}`}
+                      title="Rename"
+                    >
+                      <FiEdit2 />
+                    </button>
+                    <button
+                      type="button"
+                      className="chatgpt-icon-btn"
+                      onClick={() => deleteConversation(conv.id)}
+                      aria-label={`Delete ${conv.title}`}
+                      title="Delete"
+                    >
+                      <FiTrash2 />
+                    </button>
                   </div>
                 )}
               </div>
+            )
+          })}
+        </div>
+      </aside>
+
+      {sidebarOpen && (
+        <div
+          className="chatgpt-sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <section className="chatgpt-main">
+        <header className="chatgpt-header">
+          <div className="chatgpt-header-left">
+            <button
+              type="button"
+              className="chatgpt-icon-btn chatgpt-mobile-menu"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open conversations"
+            >
+              <FiMenu />
+            </button>
+            <div>
+              <h1 className="chatgpt-title">{activeConversation?.title || 'Assistant'}</h1>
+              {providerName && (
+                <span className="chatgpt-provider">
+                  {isFallback ? `${providerName} — using fallback (no live AI connected)` : providerName}
+                </span>
+              )}
             </div>
-          ))}
-          {loading && (
-            <div className="message-row assistant">
-              <div className="message-avatar assistant">AI</div>
-              <div className="message-bubble assistant">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <LoadingSpinner size="sm" />
-                  <span>Thinking...</span>
-                </div>
+          </div>
+
+          <div className="chatgpt-context-controls">
+            <label className="chatgpt-context-toggle">
+              <input
+                type="checkbox"
+                checked={useExperimentContext}
+                onChange={(e) => setUseExperimentContext(e.target.checked)}
+              />
+              <span>Include experiment</span>
+            </label>
+            {useExperimentContext && (
+              <select
+                className="chatgpt-select"
+                value={effectiveExpId}
+                onChange={(e) => setSelectedExperimentId(e.target.value)}
+                aria-label="Select experiment context"
+              >
+                <option value="">None (general chat)</option>
+                {experiments.map((exp) => (
+                  <option key={exp.id} value={String(exp.id)}>
+                    #{exp.id} {exp.name || exp.target_column || `Experiment ${exp.id}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </header>
+
+        <div
+          className="chatgpt-messages"
+          ref={messagesContainerRef}
+          onScroll={handleScroll}
+        >
+          {messages.length === 0 ? (
+            <div className="chatgpt-empty">
+              <h2>Ask anything</h2>
+              <p>Ask about everyday topics, coding, learning, or turn on Include experiment when you want to discuss a run.</p>
+              <div className="chatgpt-prompt-grid">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="chatgpt-prompt-btn"
+                    onClick={() => handleSend(prompt)}
+                  >
+                    {prompt}
+                  </button>
+                ))}
               </div>
             </div>
+          ) : (
+            <div className="chatgpt-thread">
+              {messages.map((msg, idx) => (
+                <article
+                  key={msg.id || idx}
+                  className={`chatgpt-msg ${msg.role} ${(msg.error || msg.is_error) ? 'is-error' : ''}`}
+                >
+                  <div className="chatgpt-msg-role">
+                    {msg.role === 'user' ? 'You' : 'Assistant'}
+                  </div>
+                  <div className="chatgpt-msg-body">
+                    {msg.role === 'assistant' ? (
+                      msg.content ? (
+                        <MarkdownMessage content={msg.content} />
+                      ) : (
+                        <span className="chatgpt-thinking">Thinking...</span>
+                      )
+                    ) : (
+                      <p className="chatgpt-user-text">{msg.content}</p>
+                    )}
+
+                    {msg.role === 'assistant' && msg.content && !streaming && (
+                      <div className="chatgpt-msg-actions">
+                        <button
+                          type="button"
+                          className="chatgpt-action-btn"
+                          onClick={() => handleCopy(msg.id || idx, msg.content)}
+                        >
+                          {copiedId === (msg.id || idx) ? <FiCheck /> : <FiCopy />}
+                          <span>{copiedId === (msg.id || idx) ? 'Copied' : 'Copy'}</span>
+                        </button>
+                        {idx === lastAssistantIdx && (
+                          <button
+                            type="button"
+                            className="chatgpt-action-btn"
+                            onClick={() => regenerateLast(contextOptions)}
+                          >
+                            <FiRefreshCw />
+                            <span>Regenerate</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
           )}
-          <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Bar */}
-        <div className="chat-input-bar">
-          <textarea
-            className="netflix-textarea"
-            rows="2"
-            placeholder={
-              contextMode === 'project'
-                ? 'Ask about this experiment (e.g. why was this model chosen?)...'
-                : 'Ask anything (coding, math, ML theory, recipes, interviews)...'
-            }
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={loading}
-            style={{ resize: 'none' }}
-          />
-          <button
-            className="btn-netflix-primary"
-            onClick={() => handleSend()}
-            disabled={loading || !input.trim()}
-            style={{ height: '56px', padding: '0 24px' }}
-          >
-            <FiSend />
-          </button>
+        <div className="chatgpt-composer-wrap">
+          <div className="chatgpt-composer">
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              className="chatgpt-textarea"
+              placeholder={
+                useExperimentContext && effectiveExpId
+                  ? `Message assistant (using experiment #${effectiveExpId})...`
+                  : 'Message assistant...'
+              }
+              value={input}
+              onChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+            />
+            {streaming ? (
+              <button
+                type="button"
+                className="chatgpt-send-btn stop"
+                onClick={stopStreaming}
+                aria-label="Stop generating"
+                title="Stop"
+              >
+                <FiSquare />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="chatgpt-send-btn"
+                onClick={() => handleSend()}
+                disabled={!input.trim()}
+                aria-label="Send message"
+                title="Send"
+              >
+                <FiSend />
+              </button>
+            )}
+          </div>
+          <p className="chatgpt-hint">Enter to send, Shift+Enter for new line.</p>
         </div>
-      </div>
+      </section>
     </div>
   )
 }

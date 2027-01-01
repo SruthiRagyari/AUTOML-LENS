@@ -8,7 +8,7 @@ import uuid
 from collections import OrderedDict
 from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from fastapi import APIRouter, HTTPException, Depends, Request, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 import pandas as pd
@@ -18,6 +18,14 @@ from sklearn.model_selection import train_test_split
 
 from app.core.config import settings
 from app.core.database import get_db, Dataset, Experiment, TrainingRun, Prediction
+from app.core.auth import (
+    check_and_increment_usage,
+    check_storage_quota,
+    require_user,
+)
+from app.core.database import ModelArtifact, Report, TrainingJob, User
+from app.core.job_queue import enqueue_job, get_queue_info, job_to_dict, set_job_runner, wake_worker
+from app.core.storage import delete_experiment_artifacts, delete_file_safe
 from app.services.profiler import DatasetProfiler
 from app.services.preprocessor import PreprocessingEngine
 from app.services.feature_engineer import FeatureEngineer
@@ -117,6 +125,35 @@ _experiment_cache = _ExperimentCache()
 def _get_llm_manager():
     from app.main import llm_manager
     return llm_manager
+
+
+def _validate_target_column(df: pd.DataFrame, target_column: str, problem_type: Optional[str]) -> None:
+    """Reject unusable target columns early with clear user-facing errors."""
+    if not target_column or target_column not in df.columns:
+        raise HTTPException(400, f"Target column '{target_column}' was not found in the dataset.")
+    non_null = df[target_column].dropna()
+    if len(non_null) < 4:
+        raise HTTPException(400, f"Target column '{target_column}' has too few non-empty values to train a model.")
+    n_unique = int(non_null.nunique())
+    if n_unique < 2:
+        raise HTTPException(
+            400,
+            f"Target column '{target_column}' has only 1 unique value. Choose a column with at least 2 different values.",
+        )
+    if problem_type == "classification":
+        counts = non_null.value_counts()
+        if int(counts.min()) < 2:
+            raise HTTPException(
+                400,
+                f"Every class in '{target_column}' needs at least 2 rows so data can be split for testing.",
+            )
+    elif problem_type == "regression":
+        numeric_vals = pd.to_numeric(non_null, errors="coerce").dropna()
+        if len(numeric_vals) < 4 or int(numeric_vals.nunique()) < 2:
+            raise HTTPException(
+                400,
+                f"Target column '{target_column}' must contain at least 2 different numeric values for regression.",
+            )
 
 
 def _safe_json(text: Optional[str]):
@@ -296,7 +333,11 @@ def _persist_progress(exp_id: int, snapshot: dict) -> None:
                 pass
 
 
-def _exp_to_progress_response(exp: Experiment, live: Optional[TrainingProgress]) -> dict:
+def _exp_to_progress_response(
+    exp: Experiment,
+    live: Optional[TrainingProgress],
+    db: Optional[Session] = None,
+) -> dict:
     """Progress payload: the live tracker when this process owns the run,
     otherwise the last persisted snapshot (e.g. after a restart)."""
     snapshot = None
@@ -310,23 +351,40 @@ def _exp_to_progress_response(exp: Experiment, live: Optional[TrainingProgress])
             source = "persisted"
         except (TypeError, ValueError):
             snapshot = None
-    return {
+    payload = {
         "experiment_id": exp.id,
         "experiment_status": exp.status,
         "source": source,
         "progress": snapshot,
         "error_message": exp.error_message,
     }
+    if db is not None:
+        payload["queue"] = get_queue_info(db, exp.id)
+    return payload
 
 
 @router.post("")
-async def create_experiment(req: ExperimentCreateRequest, db: Session = Depends(get_db)):
-    """Create a new experiment."""
-    ds = db.query(Dataset).filter(Dataset.id == req.dataset_id).first()
+async def create_experiment(
+    req: ExperimentCreateRequest,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Create a new experiment owned by the signed-in user."""
+    ds = db.query(Dataset).filter(Dataset.id == req.dataset_id, Dataset.owner_id == user.id).first()
     if not ds:
         raise HTTPException(404, "Dataset not found")
 
+    if req.target_column:
+        try:
+            _df_check = load_dataframe(ds.file_path)
+            _validate_target_column(_df_check, req.target_column, req.problem_type)
+        except HTTPException:
+            raise
+        except Exception as _exc:
+            logger.warning("Target pre-check skipped for dataset %s: %s", ds.id, type(_exc).__name__)
+
     exp = Experiment(
+        owner_id=user.id,
         dataset_id=req.dataset_id,
         name=req.name or f"Experiment on {ds.original_filename}",
         target_column=req.target_column,
@@ -345,10 +403,31 @@ async def create_experiment(req: ExperimentCreateRequest, db: Session = Depends(
     return _exp_to_dict(exp)
 
 
+@router.get("/jobs/mine")
+async def list_my_jobs(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """List recent background training jobs for the signed-in user."""
+    jobs = (
+        db.query(TrainingJob)
+        .filter(TrainingJob.owner_id == user.id)
+        .order_by(TrainingJob.id.desc())
+        .limit(50)
+        .all()
+    )
+    return {"jobs": [job_to_dict(j) for j in jobs]}
+
+
 @router.get("")
-async def list_experiments(db: Session = Depends(get_db)):
-    """List all experiments."""
-    exps = db.query(Experiment).order_by(Experiment.created_at.desc()).all()
+async def list_experiments(
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """List only the signed-in user's experiments."""
+    exps = (
+        db.query(Experiment)
+        .filter(Experiment.owner_id == user.id)
+        .order_by(Experiment.created_at.desc())
+        .all()
+    )
     return {
         "experiments": [_exp_to_dict(e) for e in exps],
         "total": len(exps),
@@ -366,14 +445,20 @@ def _resolve_bench_file(rel_path: str) -> Optional[Path]:
 @router.get("/benchmarks/summary")
 async def get_benchmarks_summary():
     """Retrieve the aggregated multi-seed benchmark results and research evaluation."""
-    summary_path = _resolve_bench_file("benchmarks/results/benchmark_summary.json")
+    summary_path = (
+        _resolve_bench_file("benchmarks/results/benchmark_summary_foldsafe.json")
+        or _resolve_bench_file("benchmarks/results/benchmark_summary.json")
+    )
     if summary_path and summary_path.exists():
         try:
             with open(summary_path, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
             logger.warning(f"Error reading benchmark summary: {e}")
-    results_path = _resolve_bench_file("benchmarks/results/benchmark_results.json")
+    results_path = (
+        _resolve_bench_file("benchmarks/results/benchmark_results_foldsafe.json")
+        or _resolve_bench_file("benchmarks/results/benchmark_results.json")
+    )
     if results_path and results_path.exists():
         try:
             from app.services.benchmarker import aggregate_benchmark_records
@@ -428,40 +513,53 @@ async def get_models_catalog():
 
 
 @router.get("/{exp_id}")
-async def get_experiment(exp_id: int, db: Session = Depends(get_db)):
-    """Get experiment details."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_experiment(
+    exp_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Get experiment details owned by the signed-in user."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
     return _exp_to_dict(exp)
 
 
 @router.delete("/{exp_id}")
-async def delete_experiment(exp_id: int, db: Session = Depends(get_db)):
-    """Delete an experiment and its associated runs/predictions."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def delete_experiment(
+    exp_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Delete an experiment owned by the signed-in user and its artifacts."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
-    # Delete dependent predictions and training runs
     db.query(Prediction).filter(Prediction.experiment_id == exp_id).delete()
     db.query(TrainingRun).filter(TrainingRun.experiment_id == exp_id).delete()
+    db.query(ModelArtifact).filter(ModelArtifact.experiment_id == exp_id).delete()
+    db.query(Report).filter(Report.experiment_id == exp_id).delete()
+    db.query(TrainingJob).filter(TrainingJob.experiment_id == exp_id).delete()
 
-    # Clean up artifacts if files exist
-    if exp.model_path:
+    # Clean up cached bundle and persisted artifact files if present
+    if exp_id in _experiment_cache:
+        del _experiment_cache[exp_id]
+
+    artifact_paths = [
+        settings.models_path / f"model_{exp_id}.joblib",
+        settings.models_path / f"model_{exp_id}_preprocessor.joblib",
+        settings.models_path / f"model_{exp_id}_metadata.json",
+        settings.reports_path / f"report_{exp_id}.html",
+    ]
+    if getattr(exp, "report_path", None):
+        artifact_paths.append(Path(exp.report_path))
+    for ap in artifact_paths:
         try:
-            mp = Path(exp.model_path)
-            if mp.exists():
-                mp.unlink()
+            if ap.exists():
+                ap.unlink()
         except Exception as e:
-            logger.warning(f"Could not delete model file {exp.model_path}: {e}")
-    if exp.preprocessor_path:
-        try:
-            pp = Path(exp.preprocessor_path)
-            if pp.exists():
-                pp.unlink()
-        except Exception as e:
-            logger.warning(f"Could not delete preprocessor file {exp.preprocessor_path}: {e}")
+            logger.warning(f"Could not delete artifact {ap}: {e}")
 
     db.delete(exp)
     db.commit()
@@ -475,9 +573,13 @@ _ANALYSIS_FROZEN_STATUSES = ("training", "completed")
 
 
 @router.post("/{exp_id}/analyze")
-async def analyze_experiment(exp_id: int, force: bool = False,
-                             db: Session = Depends(get_db)):
-    """Run LLM analysis on the dataset.
+async def analyze_experiment(
+    exp_id: int,
+    force: bool = False,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Run LLM analysis on the user's dataset.
 
     Idempotent for a run that already has a stored analysis and is training or
     completed: the stored payload is returned unchanged. Re-running the analysis
@@ -485,7 +587,7 @@ async def analyze_experiment(exp_id: int, force: bool = False,
     results from the UI - and the page re-ran it on every load. Pass
     ``?force=true`` for a deliberate re-run.
     """
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
@@ -586,9 +688,92 @@ async def analyze_experiment(exp_id: int, force: bool = False,
     return analysis
 
 
+@router.get("/{exp_id}/job")
+async def get_experiment_job(
+    exp_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    job = (
+        db.query(TrainingJob)
+        .filter(TrainingJob.experiment_id == exp_id, TrainingJob.owner_id == user.id)
+        .order_by(TrainingJob.id.desc())
+        .first()
+    )
+    return {"experiment_id": exp_id, "experiment_status": exp.status, "job": job_to_dict(job), "queue": get_queue_info(db, exp_id)}
+
+
+def _run_training_job_sync(exp_id: int, fast_demo: bool, seed: Optional[int]) -> None:
+    """Background worker entrypoint executing one queued training job."""
+    import asyncio
+    SessionLocal = get_session_factory()
+    db = SessionLocal()
+    try:
+        exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+        if not exp:
+            return
+        user = db.query(User).filter(User.id == exp.owner_id).first() if exp.owner_id else None
+        asyncio.run(_execute_training(exp_id, fast_demo, seed, db, user))
+    finally:
+        db.close()
+
+
+set_job_runner(_run_training_job_sync)
+
+
 @router.post("/{exp_id}/train")
-async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[int] = None, db: Session = Depends(get_db)):
-    """Run the full training pipeline."""
+async def train_experiment(
+    exp_id: int,
+    fast_demo: bool = False,
+    seed: Optional[int] = None,
+    wait: bool = False,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Queue training as a background job (or run inline when wait=true)."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+
+    active_job = (
+        db.query(TrainingJob)
+        .filter(
+            TrainingJob.experiment_id == exp_id,
+            TrainingJob.status.in_(["queued", "running"]),
+        )
+        .first()
+    )
+    if active_job:
+        if active_job.status == "queued":
+            wake_worker()
+        raise HTTPException(409, "A training job for this experiment is already queued or running.")
+
+    check_and_increment_usage(db, user, "train")
+
+    if not wait:
+        exp.status = "queued"
+        exp.error_message = None
+        job = enqueue_job(db, owner_id=user.id, experiment_id=exp_id, fast_demo=fast_demo, seed=seed)
+        return {
+            "experiment_id": exp_id,
+            "job_id": job.id,
+            "status": "queued",
+            "job": job_to_dict(job),
+        }
+
+    return await _execute_training(exp_id, fast_demo, seed, db, user)
+
+
+async def _execute_training(
+    exp_id: int,
+    fast_demo: bool,
+    seed: Optional[int],
+    db: Session,
+    user: Optional[User] = None,
+):
     exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
@@ -599,6 +784,7 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
 
     try:
         exp.status = "training"
+        exp.error_message = None
         db.commit()
 
         # Profile
@@ -666,6 +852,7 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
         )
         rejected_ops.extend(late_rejections)
 
+        _validate_target_column(df, exp.target_column, exp.problem_type)
         y = df[exp.target_column].copy()
 
         # Encode target if needed
@@ -763,6 +950,19 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
         if not model_defs:
             model_defs = registry.get_models(exp.problem_type)
 
+        # Fold-safe CV: refit FeatureEngineer + PreprocessingEngine (imputation,
+        # scaling, one-hot encoding, TF-IDF, interactions, frequency maps) inside
+        # EVERY CV fold and Optuna trial so validation rows never leak into training.
+        from sklearn.pipeline import Pipeline as _SkPipeline
+        from app.services.fold_safe import FeatureSpec
+        feature_spec = FeatureSpec(
+            column_profiles=profile["column_profiles"],
+            target_column=exp.target_column,
+            problem_type=exp.problem_type,
+            operations=accepted_ops or None,
+            seed=effective_seed,
+        )
+
         # Train
         trainer = TrainingManager(
             X_train=X_train, X_test=X_test,
@@ -775,6 +975,9 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
             # Deterministic Optuna seed, recorded in the per-model provenance.
             optimization_seed=effective_seed,
             fast_demo=bool(fast_demo),
+            feature_spec=feature_spec,
+            X_train_raw=df_train,
+            X_test_raw=df_test,
         )
 
         # Train. The heavy work (feature engineering, preprocessing, model
@@ -800,6 +1003,27 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
             )
         finally:
             progress.set_phase(tp.PHASE_SELECTING)
+
+        # Unwrap fold-safe Pipelines to bare estimators for downstream ensemble,
+        # explainability, and predictor compatibility (the preprocessor fitted on
+        # the full training split is already persisted separately).
+        if trainer.fold_safe_cv:
+            synced_features = False
+            for r in results:
+                tm = r.trained_model
+                if isinstance(tm, _SkPipeline) and "model" in tm.named_steps:
+                    if not synced_features and "features" in tm.named_steps:
+                        feat_step = tm.named_steps["features"]
+                        _fe_step = getattr(feat_step, "feature_engineer_", None)
+                        if _fe_step is not None:
+                            _fe_step.rejected_operations = rejected_ops
+                            fe = _fe_step
+                        preprocessor = getattr(feat_step, "engine_", preprocessor)
+                        feature_names = list(getattr(preprocessor, "feature_names_out", feature_names))
+                        X_train = preprocessor.transform(df_train, target_column=exp.target_column)
+                        X_test = preprocessor.transform(df_test, target_column=exp.target_column)
+                        synced_features = True
+                    r.trained_model = tm.named_steps["model"]
 
         # Build ensemble candidates strictly using OOF predictions on the training split (leakage-safe).
         # Final holdout is untouched during ensemble candidate creation, weight learning, and selection.
@@ -992,9 +1216,10 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
         # best_score is the FINAL HOLDOUT score of the already-selected winner.
         # Selection itself happened on CV evidence only (see selection_provenance),
         # so this number is an unbiased estimate rather than a selection artifact.
-        exp.best_score, best_metric_key = _best_score_and_metric(
+        best_score_val, best_metric_key = _best_score_and_metric(
             exp, (best.optimized_metrics or best.baseline_metrics) if best else None
         )
+        exp.best_score = best_score_val
         exp.preprocessing_json = json.dumps(preprocessor.get_summary(), default=str)
         exp.feature_engineering_json = json.dumps(fe.get_summary(), default=str)
 
@@ -1139,14 +1364,14 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
             "best_model_name": exp.best_model_name,
             # best_score/best_metric describe the FINAL HOLDOUT evaluation of the
             # winner; selection used CV evidence only (see selection_cv_score).
-            "best_score": exp.best_score,
+            "best_score": best_score_val if best_score_val is not None else exp.best_score,
             "best_metric": best_metric_key,
             "selection_cv_score": selection_provenance.get("selected_model_cv_score"),
             "best_model": {
                 "model_name": best.model_name,
                 "display_name": best.display_name,
                 "name": best.display_name,
-                "score": exp.best_score,
+                "score": best_score_val if best_score_val is not None else exp.best_score,
                 "metric": best_metric_key,
                 "params": best.best_params,
             } if best else None,
@@ -1168,6 +1393,8 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
 
     except Exception as e:
         logger.exception(f"Training failed: {e}")
+        db.rollback()
+        exp = db.query(Experiment).filter(Experiment.id == exp_id).first() or exp
         exp.status = "failed"
         exp.error_message = str(e)
         db.commit()
@@ -1182,7 +1409,7 @@ async def train_experiment(exp_id: int, fast_demo: bool = False, seed: Optional[
 
 
 @router.get("/{exp_id}/progress")
-async def get_training_progress(exp_id: int, db: Session = Depends(get_db)):
+async def get_training_progress(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Real, observed training progress for an experiment.
 
     Returns which model is actually running, the stage it is in, the Optuna
@@ -1190,15 +1417,15 @@ async def get_training_progress(exp_id: int, db: Session = Depends(get_db)):
     Deliberately reports no percentage and no ETA: the work is not linearly
     divisible, so either number would have to be invented.
     """
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
-    return _exp_to_progress_response(exp, training_progress.get(exp_id))
+    return _exp_to_progress_response(exp, training_progress.get(exp_id), db=db)
 
 
 @router.get("/{exp_id}/status")
-async def get_status(exp_id: int, db: Session = Depends(get_db)):
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_status(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
     return {"experiment_id": exp_id, "status": exp.status}
@@ -1227,8 +1454,8 @@ def _best_model_from_results(exp: Experiment) -> Optional[dict]:
 
 
 @router.get("/{exp_id}/results")
-async def get_results(exp_id: int, db: Session = Depends(get_db)):
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_results(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
     if not exp.results_json:
@@ -1367,9 +1594,9 @@ def _build_research_evaluation(exp: Experiment, db: Session) -> dict:
 
 
 @router.get("/{exp_id}/pipeline-plan")
-async def get_pipeline_plan(exp_id: int, db: Session = Depends(get_db)):
+async def get_pipeline_plan(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Get the structured AutoML pipeline plan and execution provenance for an experiment."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
@@ -1461,9 +1688,16 @@ def _enrich_models(models: list[dict], exp: Experiment) -> list[dict]:
     for raw in models:
         model = dict(raw)
         cand = cv_by_model.get(model.get("model_name")) or {}
-        model["selection_score"] = cand.get("cv_score")
+        cv_score = cand.get("cv_score")
+        cv_scores_list = model.get("cv_scores") if isinstance(model.get("cv_scores"), list) else []
+        if cv_score is None and cv_scores_list:
+            numeric_folds = [float(v) for v in cv_scores_list if isinstance(v, (int, float))]
+            if numeric_folds:
+                cv_score = sum(numeric_folds) / len(numeric_folds)
+        model["selection_score"] = cv_score
+        model["cv_score"] = cv_score
         model["selection_cv_std"] = cand.get("cv_fold_std")
-        model["selection_cv_folds"] = cand.get("cv_fold_count")
+        model["selection_cv_folds"] = cand.get("cv_fold_count") or (len(cv_scores_list) if cv_scores_list else None)
 
         holdout = model.get("optimized_metrics") or model.get("baseline_metrics")
         value, key = _best_score_and_metric(exp, holdout)
@@ -1474,7 +1708,10 @@ def _enrich_models(models: list[dict], exp: Experiment) -> list[dict]:
 
 
 @router.get("/{exp_id}/models")
-async def get_models(exp_id: int, db: Session = Depends(get_db)):
+async def get_models(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
     runs = db.query(TrainingRun).filter(TrainingRun.experiment_id == exp_id).all()
     return [
         {
@@ -1495,18 +1732,67 @@ async def get_models(exp_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{exp_id}/explainability")
-async def get_explainability(exp_id: int, db: Session = Depends(get_db)):
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+async def get_explainability(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp or not exp.explainability_json:
         raise HTTPException(404, "Explainability data not found")
     return json.loads(exp.explainability_json)
 
 
+import threading as _threading
+from collections import defaultdict as _defaultdict, deque as _deque
+
+_predict_rate_lock = _threading.Lock()
+_predict_minute_buckets: dict[str, _deque[float]] = _defaultdict(_deque)
+
+
+def reset_predict_rate_limits() -> None:
+    """Clear in-memory single-prediction rate-limit buckets (used by tests)."""
+    with _predict_rate_lock:
+        _predict_minute_buckets.clear()
+
+
+def _predict_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip() or "unknown"
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _check_predict_rate_limit(request: Request) -> None:
+    now = time.monotonic()
+    visitor = _predict_client_ip(request)
+    with _predict_rate_lock:
+        bucket = _predict_minute_buckets[visitor]
+        cutoff = now - 60.0
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if len(bucket) >= settings.PREDICT_RATE_LIMIT_PER_MINUTE:
+            retry_after = max(1, int(60.0 - (now - bucket[0])) + 1)
+            raise HTTPException(
+                status_code=429,
+                detail="Too many prediction requests. Please wait a moment and try again.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        bucket.append(now)
+
+
 @router.post("/{exp_id}/predict")
-async def predict(exp_id: int, features: dict, db: Session = Depends(get_db)):
-    """Make a single prediction."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
-    if not exp or exp.status != "completed":
+async def predict(
+    exp_id: int,
+    features: dict,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Make a single prediction (public, rate-limited per visitor)."""
+    _check_predict_rate_limit(request)
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    if exp.status != "completed":
         raise HTTPException(400, "Experiment not completed")
 
     # Validate the supplied values against the experiment's input schema before
@@ -1598,13 +1884,15 @@ async def predict(exp_id: int, features: dict, db: Session = Depends(get_db)):
 
     # Keep a durable record of every single prediction: the predictions table
     # exists for this history, and it used to stay permanently empty.
-    _record_prediction(db, exp_id, "single", cleaned_inputs, result)
+    check_and_increment_usage(db, user, "predict")
+    _record_prediction(db, exp_id, "single", cleaned_inputs, result, owner_id=user.id)
     return result
 
 
 def _record_prediction(db: Session, exp_id: int, prediction_type: str,
                        inputs: dict, result: dict,
-                       batch_file_path: Optional[str] = None) -> None:
+                       batch_file_path: Optional[str] = None,
+                       owner_id: Optional[int] = None) -> None:
     """Persist one prediction run to the ``predictions`` table.
 
     Best effort by design: a failure to write history must never turn a
@@ -1614,6 +1902,7 @@ def _record_prediction(db: Session, exp_id: int, prediction_type: str,
     """
     try:
         db.add(Prediction(
+            owner_id=owner_id,
             experiment_id=exp_id,
             prediction_type=prediction_type,
             input_json=json.dumps(inputs, default=str),
@@ -1632,16 +1921,23 @@ def _record_prediction(db: Session, exp_id: int, prediction_type: str,
 
 
 @router.post("/{exp_id}/batch-predict")
-async def batch_predict(exp_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def batch_predict(
+    exp_id: int,
+    file: UploadFile = File(...),
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
     """Batch prediction from uploaded CSV."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
-    if not exp or exp.status != "completed":
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    if exp.status != "completed":
         raise HTTPException(400, "Experiment not completed")
 
     cache = _experiment_cache.get(exp_id)
     if not cache or cache["model"] is None:
         # Restore from disk
-        exp2 = db.query(Experiment).filter(Experiment.id == exp_id).first()
+        exp2 = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
         model_path = settings.models_path / f"model_{exp_id}.joblib"
         if not model_path.exists():
             raise HTTPException(400, "Model not found on disk. Please re-run training.")
@@ -1673,15 +1969,16 @@ async def batch_predict(exp_id: int, file: UploadFile = File(...), db: Session =
             }
             _experiment_cache[exp_id] = cache
         except Exception as _e:
-            raise HTTPException(400, f"Model restore failed: {str(_e)}")
+            logger.warning("Model restore failed for experiment %s: %s", exp_id, type(_e).__name__)
+            raise HTTPException(400, "Could not load the saved model. Please re-run training.")
 
     limit_label = (
         f"{settings.MAX_DATASET_SIZE_MB // 1024} GB"
         if settings.MAX_DATASET_SIZE_MB >= 1024
         else f"{settings.MAX_DATASET_SIZE_MB} MB"
     )
-    if file.size and file.size > settings.max_dataset_size_bytes:
-        raise HTTPException(400, f"Batch file exceeds the maximum allowed size of {limit_label}.")
+    if file.size:
+        check_storage_quota(db, user, int(file.size))
 
     # Save the uploaded file under a unique name
     temp_path = settings.predictions_path / (
@@ -1700,8 +1997,9 @@ async def batch_predict(exp_id: int, file: UploadFile = File(...), db: Session =
         temp_path.unlink(missing_ok=True)
         raise
     except Exception as e:
+        logger.warning("Batch upload failed for experiment %s: %s", exp_id, type(e).__name__)
         temp_path.unlink(missing_ok=True)
-        raise HTTPException(400, f"Failed to upload batch file: {str(e)}")
+        raise HTTPException(400, "Failed to upload batch file. Please try again.")
 
     # Same contract as single prediction: a batch file must carry the columns the
     # model consumes; missing ones are reported instead of being imputed away.
@@ -1710,7 +2008,8 @@ async def batch_predict(exp_id: int, file: UploadFile = File(...), db: Session =
     try:
         file_columns = set(load_dataframe(temp_path, nrows=0).columns)
     except Exception as e:
-        raise HTTPException(400, f"Cannot read batch file: {str(e)}")
+        logger.warning("Batch file parse failed for experiment %s: %s", exp_id, type(e).__name__)
+        raise HTTPException(400, "Could not read this batch file as a valid CSV or Excel spreadsheet.")
     missing_columns = [c for c in required_columns if c not in file_columns]
     if missing_columns:
         message = ("Prediction input validation failed: batch file is missing required "
@@ -1742,14 +2041,15 @@ async def batch_predict(exp_id: int, file: UploadFile = File(...), db: Session =
         },
         result,
         batch_file_path=str(temp_path),
+        owner_id=user.id,
     )
     return result
 
 
 @router.get("/{exp_id}/report")
-async def generate_report(exp_id: int, db: Session = Depends(get_db)):
+async def generate_report(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Generate experiment report."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
     if not exp:
         raise HTTPException(404, "Experiment not found")
 
@@ -1792,14 +2092,27 @@ async def generate_report(exp_id: int, db: Session = Depends(get_db)):
     path = reporter.save_report(html, str(exp_id), str(settings.storage_path))
 
     exp.report_path = path
+    try:
+        r_size = Path(path).stat().st_size if Path(path).exists() else 0
+        existing_rep = db.query(Report).filter(Report.experiment_id == exp_id, Report.owner_id == user.id).first()
+        if existing_rep:
+            existing_rep.file_path = path
+            existing_rep.file_size = r_size
+        else:
+            db.add(Report(owner_id=user.id, experiment_id=exp_id, file_path=path, file_size=r_size))
+    except Exception:
+        pass
     db.commit()
 
     return {"report_path": path, "report_url": f"/api/reports/report_{exp_id}.html"}
 
 
 @router.get("/{exp_id}/download-model")
-async def download_model(exp_id: int):
-    """Download trained model file."""
+async def download_model(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Download trained model file (owner only)."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Model not found")
     model_path = settings.models_path / f"model_{exp_id}.joblib"
     if not model_path.exists():
         raise HTTPException(404, "Model not found")
@@ -1811,8 +2124,11 @@ async def download_model(exp_id: int):
 
 
 @router.get("/{exp_id}/download-metadata")
-async def download_metadata(exp_id: int):
-    """Download model metadata."""
+async def download_metadata(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Download model metadata (owner only)."""
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Metadata not found")
     meta_path = settings.models_path / f"model_{exp_id}_metadata.json"
     if not meta_path.exists():
         raise HTTPException(404, "Metadata not found")
@@ -1821,10 +2137,12 @@ async def download_metadata(exp_id: int):
 
 
 @router.get("/{exp_id}/input-schema")
-async def get_input_schema(exp_id: int, db: Session = Depends(get_db)):
+async def get_input_schema(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Get input field schema for prediction form. Works after server restart."""
-    exp = db.query(Experiment).filter(Experiment.id == exp_id).first()
-    if not exp or exp.status != "completed":
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
+    if exp.status != "completed":
         raise HTTPException(400, "Experiment not completed")
     ds = db.query(Dataset).filter(Dataset.id == exp.dataset_id).first()
     if not ds:

@@ -50,7 +50,7 @@ export default function About() {
           ))}
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+      <div className="responsive-grid-2">
         <div className="card">
           <h2>Current Limitations</h2>
           <ul style={{ paddingLeft: 18, fontSize: 14, lineHeight: 2, color: 'var(--text-secondary)' }}>

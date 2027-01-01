@@ -18,7 +18,7 @@ Traditional AutoML systems suffer from three primary challenges:
 ## 3. Objectives
 1. **Safe LLM Integration**: Incorporate LLMs as structured pipeline planners producing schema-enforced declarative plans without executing arbitrary code.
 2. **Registry-Constrained Execution**: Validate all LLM-proposed models and transformations against strict registries (`ModelRegistry`, `OPERATION_REGISTRY`).
-3. **Zero Data Leakage**: Implement fold-safe preprocessing and an untouchable post-selection holdout partition.
+3. **Leakage-Resistant Evaluation**: Implement fold-safe preprocessing and an untouchable post-selection holdout partition.
 4. **Reproducibility & Provenance**: Ensure every run captures git commit revisions, dataset SHA-256 hashes, random seeds, and trial parameters.
 5. **Rigorous Empirical Benchmarking**: Evaluate LLM-guided AutoML against deterministic AutoML across multiple reproducible seeds on standard tabular datasets.
 
@@ -185,13 +185,13 @@ Each condition is evaluated over identical seeds (`[42, 123, 456]`) on UCI Adult
 ## 19. Experimental Results Summary
 - **UCI Adult Census (`f1_weighted` $\uparrow$)**:
   - Deterministic: $0.8148 \pm 0.0181$
-  - LLM Model-Only: $0.8220 \pm 0.0173$
-  - Full LLM-Guided: $0.8220 \pm 0.0173$
-  - Delta: $+0.0072$ (difference within seed variability; `svm_clf` selected on seed 456).
+  - LLM Model-Only: $0.8348 \pm 0.0108$
+  - Full LLM-Guided: $0.8348 \pm 0.0108$
+  - Delta: $+0.0200 (CV delta -0.0005; no consistent gain claimed)$ (difference within seed variability; `svm_clf` selected on seed 456).
 - **UCI Wine Quality Red (`rmse` $\downarrow$)**:
-  - Deterministic: $0.5544 \pm 0.0249$
-  - LLM Model-Only: $0.5556 \pm 0.0268$
-  - Full LLM-Guided: $0.5556 \pm 0.0268$
+  - Deterministic: $0.6872 \pm 0.0064 (classification f1_weighted; not comparable to old RMSE)$
+  - LLM Model-Only: $0.6917 \pm 0.0172 (classification f1_weighted; not comparable to old RMSE)$
+  - Full LLM-Guided: $0.6917 \pm 0.0172 (classification f1_weighted; not comparable to old RMSE)$
   - Delta: $-0.0012$ (difference within seed variability; deterministic set included `knn_reg` on seed 456).
 - **Ablation Finding**: Identical holdout means between Model-Only and Full LLM conditions demonstrate that model candidate selection, not feature transforms, drove performance variation under the evaluated budget.
 

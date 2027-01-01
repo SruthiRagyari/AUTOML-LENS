@@ -1,53 +1,53 @@
-import React, { useState, useEffect } from 'react'
-import { NavLink, Link, useNavigate } from 'react-router-dom'
-import {
-  FiGrid,
-  FiDatabase,
-  FiCpu,
-  FiTarget,
-  FiFileText,
-  FiMessageSquare,
-  FiPlus,
-  FiMenu,
-  FiX
-} from 'react-icons/fi'
+import React, { useEffect, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { FiMenu, FiX } from 'react-icons/fi'
+import { useAuth } from '../../context/AuthContext'
+import '../../styles/browse.css'
+import '../../styles/auth.css'
 
-export default function Navbar() {
+const BASE_LINKS = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/dashboard', label: 'Experiments' },
+  { to: '/datasets', label: 'Datasets' },
+  { to: '/assistant', label: 'Assistant' },
+]
+
+export default function Navbar({ overlay = false }) {
+  const { user, isAdmin, logout } = useAuth()
   const [scrolled, setScrolled] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20)
-    }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const navLinks = [
-    { to: '/', label: 'Home' },
-    { to: '/dashboard', label: 'Experiments' },
-    { to: '/datasets', label: 'Datasets' },
-    { to: '/models', label: 'Models' },
-    { to: '/predictions', label: 'Predictions' },
-    { to: '/reports', label: 'Reports' },
-    { to: '/assistant', label: 'AI Assistant' },
-  ]
+  const links = isAdmin ? [...BASE_LINKS, { to: '/admin', label: 'Admin' }] : BASE_LINKS
+  const solid = scrolled || !overlay
+
+  const handleSignOut = async () => {
+    setMobileOpen(false)
+    await logout()
+    navigate('/welcome', { replace: true })
+  }
 
   return (
-    <header className={`netflix-navbar ${scrolled ? 'scrolled' : ''}`}>
-      <div className="nav-left">
-        <Link to="/" className="netflix-brand">
+    <header className={`site-navbar ${solid ? 'is-solid scrolled' : ''}`}>
+      <div className="site-nav-left">
+        <Link to="/" className="site-brand" onClick={() => setMobileOpen(false)}>
           <span className="netflix-brand-logo">AUTOML-LENS</span>
         </Link>
 
-        <nav className="nav-links">
-          {navLinks.map((item) => (
+        <nav className="site-nav-links" aria-label="Primary navigation">
+          {links.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              className={({ isActive }) => `nav-link-item ${isActive ? 'active' : ''}`}
+              end={item.end}
+              className={({ isActive }) => `site-nav-link ${isActive ? 'active' : ''}`}
             >
               {item.label}
             </NavLink>
@@ -55,53 +55,47 @@ export default function Navbar() {
         </nav>
       </div>
 
-      <div className="nav-right">
-        <div className="system-status-pill" title="FastAPI backend connected and operating">
-          <span className="status-dot-pulse"></span>
-          <span>System Online</span>
+      <div className="site-nav-right">
+        <div className="site-user-menu">
+          <Link to="/profile" className="site-nav-cta">
+            {user?.display_name || 'Profile'}
+          </Link>
+          <button type="button" className="site-nav-signout" onClick={handleSignOut}>
+            Sign out
+          </button>
         </div>
 
         <button
-          className="btn-netflix-primary"
-          onClick={() => navigate('/dashboard?new=1')}
-          title="Create a new AutoML experiment"
           type="button"
+          className="site-mobile-toggle"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileOpen}
         >
-          <FiPlus />
-          <span>New Experiment</span>
-        </button>
-
-        <button
-          className="mobile-nav-toggle"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle Navigation Menu"
-          type="button"
-        >
-          {mobileMenuOpen ? <FiX /> : <FiMenu />}
+          {mobileOpen ? <FiX /> : <FiMenu />}
         </button>
       </div>
 
-      {mobileMenuOpen && (
-        <div className="mobile-menu-drawer">
-          {navLinks.map((item) => (
-            <Link
+      {mobileOpen && (
+        <nav className="site-mobile-drawer" aria-label="Mobile navigation">
+          {links.map((item) => (
+            <NavLink
               key={item.to}
               to={item.to}
-              className="mobile-nav-item"
-              onClick={() => setMobileMenuOpen(false)}
+              end={item.end}
+              className={({ isActive }) => `site-mobile-link ${isActive ? 'active' : ''}`}
+              onClick={() => setMobileOpen(false)}
             >
-              <span>{item.label}</span>
-            </Link>
+              {item.label}
+            </NavLink>
           ))}
-          <Link
-            to="/dashboard?new=1"
-            className="btn-netflix-primary"
-            style={{ width: '100%', marginTop: '16px' }}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <FiPlus /> New Experiment
-          </Link>
-        </div>
+          <NavLink to="/profile" className="site-mobile-link" onClick={() => setMobileOpen(false)}>
+            Profile
+          </NavLink>
+          <button type="button" className="site-mobile-cta" onClick={handleSignOut} style={{ border: 'none' }}>
+            Sign out
+          </button>
+        </nav>
       )}
     </header>
   )

@@ -110,7 +110,9 @@ def test_about_page_still_documents_product_and_limits():
 
 def test_experiment_page_keeps_benchmark_and_reproducibility_facts():
     """The evaluation section still reports benchmarks and reproducibility."""
-    jsx = read("pages/Experiment.jsx")
+    comp_dir = FRONTEND_SRC / "components" / "Experiment"
+    extra = "\n".join(p.read_text(encoding="utf-8") for p in sorted(comp_dir.glob("*.jsx"))) if comp_dir.exists() else ""
+    jsx = read("pages/Experiment.jsx") + "\n" + extra
     for needle in ("BenchmarkEvaluationSection",
                    "Multi-Seed Empirical Benchmark Evaluation",
                    "Open Benchmark Report (HTML)",

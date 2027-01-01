@@ -11,7 +11,7 @@
 - **Presenter**: Engineering Research Team
 - **Key Visual**: High-level visual banner showing React UI, FastAPI logo, and pipeline flow.
 - **Presenter Speech**:
-  > "Good morning, technical reviewers. Today we present AutoML-Lens, an automated machine learning framework that introduces structured Large Language Model planning into tabular data pipelines while enforcing strict safety air-gaps, fold-safe execution, and zero data leakage."
+  > "Good morning, technical reviewers. Today we present AutoML-Lens, an automated machine learning framework that introduces structured Large Language Model planning into tabular data pipelines while enforcing strict safety air-gaps, fold-safe execution, and a separate holdout evaluation split."
 
 ---
 
@@ -34,7 +34,7 @@
 - **The AutoML-Lens Solution**: Decouple **intelligent planning** from **deterministic execution**.
 - **Key Visual**: Split graphic: Left = "Unsafe Code Generation (Hallucinations, Leakage, Vulnerabilities)", Right = "AutoML-Lens Declarative Plan (Safe, Schema-Enforced, Deterministic)".
 - **Presenter Speech**:
-  > "While LLMs possess rich ML knowledge, directly asking an LLM to write Python code is dangerous. Studies show up to 40% of generated data science code suffers from subtle leakage or syntax crashes. Our core innovation is using the LLM strictly as a declarative JSON planner."
+  > "While LLMs possess rich ML knowledge, directly asking an LLM to write Python code is dangerous. Asking an LLM to write arbitrary Python code risks accidental leakage, invalid hyperparameters, or syntax crashes. Our core innovation is using the LLM strictly as a declarative JSON planner."
 
 ---
 
@@ -148,21 +148,21 @@
 ### Slide 12: Empirical Results & Key Findings
 - **Adult Census Classification (`f1_weighted` $\uparrow$)**:
   - Deterministic Baseline: $0.8148 \pm 0.0181$
-  - Full LLM-Guided: $0.8220 \pm 0.0173$
-  - **$\Delta = +0.0072$** (difference within seed variability; `svm_clf` selected on seed 456).
+  - Full LLM-Guided: $0.8348 \pm 0.0108$
+  - **$\Delta = +0.0200 (CV delta -0.0005; no consistent gain claimed)$** (difference within seed variability; `svm_clf` selected on seed 456).
 - **Wine Quality Regression (`rmse` $\downarrow$)**:
-  - Deterministic Baseline: $0.5544 \pm 0.0249$
-  - Full LLM-Guided: $0.5556 \pm 0.0268$
+  - Deterministic Baseline: $0.6872 \pm 0.0064 (classification f1_weighted; not comparable to old RMSE)$
+  - Full LLM-Guided: $0.6917 \pm 0.0172 (classification f1_weighted; not comparable to old RMSE)$
   - **$\Delta = -0.0012$** (difference within seed variability; deterministic set included `knn_reg` in ensemble).
 - **Key Visual**: Bar charts comparing Deterministic vs LLM holdout scores across both datasets.
 - **Presenter Speech**:
-  > "Here are our measured results: On Adult Census, the observed mean F1 difference was +0.0072, which is smaller than the across-seed standard deviation and is not evidence that LLM planning is better. On Wine Quality, the deterministic baseline had a slight 0.0012 RMSE difference. This benchmark ran with n_trials=0, so it measures candidate and pipeline selection, not hyperparameter optimization."
+  > "Here are our measured results: On Adult Census, the observed mean F1 difference was +0.0200 (CV delta -0.0005; no consistent gain claimed), which is smaller than the across-seed standard deviation and is not evidence that LLM planning is better. On Wine Quality, the deterministic baseline had a slight 0.0012 RMSE difference. This benchmark ran with n_trials=0, so it measures candidate and pipeline selection, not hyperparameter optimization."
 
 ---
 
 ### Slide 13: Ablation Analysis & Scientific Integrity
 - **The Ablation Question**: Does gain come from model selection or feature operations?
-- **Finding**: Conditions B (Model-Only) and C (Full LLM) achieved **identical holdout means** ($0.8220$ on Adult, $0.5556$ on Wine).
+- **Finding**: Conditions B (Model-Only) and C (Full LLM) achieved **identical holdout means** ($0.8348$ on Adult, $0.6917$ on Wine).
 - **Conclusion**: Under realistic budgets, **candidate model space selection is the primary driver of performance**, while tree models absorb simple feature transforms.
 - **Scientific Honesty**: We do NOT claim universal superiority or AGI; we provide empirical proof of safe, registry-constrained planning.
 - **Key Visual**: Visual comparison showing identical performance bars between Model-Only and Full LLM conditions.

@@ -46,8 +46,7 @@ export default function Models() {
   return (
     <div className="page-container">
       <div className="netflix-hero-banner" style={{ padding: '40px 36px', marginBottom: '32px' }}>
-        <div className="hero-pill-badge">Model Zoo & HPO Search Spaces</div>
-        <h1 className="hero-title" style={{ fontSize: '36px' }}>Supported ML Algorithms</h1>
+        <h1 className="hero-title" style={{ fontSize: '36px' }}>Models</h1>
         <p className="hero-desc" style={{ fontSize: '16px', maxWidth: '650px' }}>
           AutoML-Lens registers 17 diverse algorithms across classification and regression, each with
           bounded Bayesian search spaces for Optuna hyperparameter optimization.

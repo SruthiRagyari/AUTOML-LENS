@@ -242,3 +242,12 @@ trials each, 5 folds, 64 s) → model selection (Gradient Boosting, f1_weighted)
 report, model (306,717 B) and metadata downloads → AI Assistant in both
 general and project context. All 10 SPA routes returned HTTP 200 with zero
 console errors and zero `localhost` requests.
+
+## Security, streaming, and upload updates
+
+- **`ADMIN_TOKEN` (required in production):** Set a strong random token in `/etc/automl-lens.env`. Upload, delete, experiment creation, analysis, training, and batch prediction all require `X-Admin-Token` or `Authorization: Bearer <token>`. When `DEBUG=false` and `ADMIN_TOKEN` is empty, those actions return `503`.
+- **Public endpoints:** Viewing experiments/datasets/reports stays public. Single predictions (`POST /api/experiments/{id}/predict`) are public with a per-visitor rate limit (`PREDICT_RATE_LIMIT_PER_MINUTE`, default `30`).
+- **Chat rate limits:** `CHAT_RATE_LIMIT_PER_MINUTE=10`, `CHAT_DAILY_LIMIT_PER_VISITOR=50`, `CHAT_DAILY_CAP=500`.
+- **Upload limit:** `MAX_DATASET_SIZE_MB=50` and nginx `client_max_body_size 55m;`.
+- **Streaming chat:** `POST /api/chat/stream` uses Server-Sent Events (SSE). The nginx config disables buffering on `/api/chat/stream` (`proxy_buffering off; proxy_cache off; gzip off;`).
+- **Gemini model:** Set `LLM_PROVIDER=gemini`, `GEMINI_API_KEY=...`, and `GEMINI_MODEL=gemini-3.5-flash-lite` (uses the official `google-genai` SDK).

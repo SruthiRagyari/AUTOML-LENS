@@ -1,115 +1,75 @@
-# AutoML-Lens Empirical Research Benchmark Report
+# AutoML-Lens Empirical Research Benchmark Report (Fold-Safe)
 
-> **Generated:** 2026-10-04 13:25:57
-> **Git Revision:** `b8d45be`
-> **Protocol:** Strict fold-safe CV on training split; holdout set reserved exclusively for final evaluation.
-> **Statistical Scope:** Descriptive multi-seed comparison only (N=3 seeds per condition). No inferential p-values claimed.
-
----
-
-## 1. Executive Summary & Research Findings
-
-- **Empirical Reality:** Real performance measurements on real datasets (UCI Adult Census & UCI Wine Quality Red) across 3 reproducible seeds (`[42, 123, 456]`).
-- **Holdout Discipline:** Model/pipeline selection was performed using training-side cross-validation only; the holdout set was reserved exclusively for final evaluation.
-- **Ablation Findings:** Evaluated deterministic baseline, LLM model selection alone, and full LLM-guided pipeline planning.
+> **Generated from:** [`benchmarks/results/benchmark_summary_foldsafe.json`](../benchmarks/results/benchmark_summary_foldsafe.json) and [`benchmarks/results/benchmark_results_foldsafe.json`](../benchmarks/results/benchmark_results_foldsafe.json)
+> **Run Timestamp:** `2027-01-01 17:00:30` | **Git Revision:** `c0fb2bc`
+> **Protocol:** Feature engineering and preprocessing are refitted inside every CV fold (`FeatureSpec` + `FoldSafeFeaturePreprocessor`). Holdout is evaluated once after CV-only selection.
+> **Statistical Scope:** Descriptive multi-seed comparison only (N=3 seeds per condition, `n_trials=0`). No inferential p-values or consistent LLM accuracy gain claimed.
 
 ---
 
-## 2. Dataset: `adult_census_income` (CLASSIFICATION)
+## 1. Executive Summary
 
-- **Primary Metric:** `f1_weighted` (Direction: `maximize`)
-- **Total Samples:** 1000 (800 train / 200 holdout)
-- **Dataset SHA256:** `5b00264637dbfec3`
-
-### Multi-Seed Aggregate Results (Descriptive Statistics)
-
-| Condition | Seeds | CV Score (Mean ± Std) | Holdout Score (Mean ± Std) | Holdout [Min, Max] | Mean Runtime |
-|---|---|---|---|---|---|
-| `deterministic` | 3 | 0.8376 ± 0.0035 | **0.8148 ± 0.0181** | [0.7937, 0.8379] | 14.97s |
-| `llm_model_only` | 3 | 0.8395 ± 0.0035 | **0.8220 ± 0.0173** | [0.7980, 0.8379] | 15.69s |
-| `llm_guided` | 3 | 0.8395 ± 0.0035 | **0.8220 ± 0.0173** | [0.7980, 0.8379] | 16.90s |
-
-> **Comparison vs Deterministic Baseline:**
-> - Deterministic Mean: **0.8148**
-> - LLM-Guided Mean: **0.822**
-> - **Direction-Adjusted $\Delta$:** **+0.0072** (LLM direction-adjusted delta +0.0072; difference within seed variability)
-> - Raw Difference: `+0.0072`
-
-### Per-Seed Execution Records
-
-| Seed | Condition | CV Score | Holdout Score | Selected Winning Pipeline | Wall Time |
-|---|---|---|---|---|---|
-| `42` | `deterministic` | 0.8423 | 0.7937 | `ensemble_soft_voting` | 11.91s |
-| `123` | `deterministic` | 0.8363 | 0.8379 | `ensemble_stacking` | 18.52s |
-| `456` | `deterministic` | 0.8342 | 0.8127 | `ensemble_soft_voting` | 14.49s |
-| `42` | `llm_model_only` | 0.8430 | 0.7980 | `ensemble_soft_voting` | 13.69s |
-| `123` | `llm_model_only` | 0.8347 | 0.8379 | `ensemble_stacking` | 18.69s |
-| `456` | `llm_model_only` | 0.8408 | 0.8300 | `svm_clf` | 14.70s |
-| `42` | `llm_guided` | 0.8430 | 0.7980 | `ensemble_soft_voting` | 15.79s |
-| `123` | `llm_guided` | 0.8347 | 0.8379 | `ensemble_stacking` | 19.11s |
-| `456` | `llm_guided` | 0.8408 | 0.8300 | `svm_clf` | 15.79s |
-
-### Pipeline Behavior & Registry Validation Analysis
-
-- **Candidate Models Proposed:** `gradient_boosting_clf, hist_gradient_boosting_clf, logistic_regression, random_forest_clf, svm_clf`
-- **Candidate Models Validated:** `gradient_boosting_clf, hist_gradient_boosting_clf, logistic_regression, random_forest_clf, svm_clf`
-- **Feature Operations Proposed:** 0 (None)
-- **Feature Operations Accepted:** 0
-- **Feature Operations Rejected:** 0
-- **Fallback Rate:** 0% (0 of 6 runs)
+- All 18 benchmark runs used strict fold-safe cross-validation across seeds `[42, 123, 456]` with 3 folds.
+- Both LLM datasets (`adult_census_income` and `winequality_red`) used real **Google Gemini** (`is_fallback: false`, 0 fallback runs).
+- **Important note on Wine Quality:** Earlier archive files (`benchmark_summary.json`, kept untouched for provenance) ran `winequality_red` as **regression** (RMSE). The current fold-safe benchmark script runs `winequality_red` as **classification** (`f1_weighted`). Do **not** compare old RMSE numbers against the new `f1_weighted` scores.
+- **Honest conclusion:** On CV scores, the deterministic baseline was slightly higher on both datasets (`-0.0005` on Adult Census, `-0.0019` on Wine Quality). On holdout with only 3 seeds, `llm_guided` and `llm_model_only` were identical (no accepted extra feature operations) and differences sit alongside wide seed-to-seed variation. No consistent LLM accuracy gain is claimed.
 
 ---
 
-## 2. Dataset: `winequality_red` (REGRESSION)
+## 2. Dataset: `adult_census_income` (classification)
 
-- **Primary Metric:** `rmse` (Direction: `minimize`)
-- **Total Samples:** 800 (640 train / 160 holdout)
-- **Dataset SHA256:** `4a402cf041b025d4`
+- **Primary Metric:** `f1_weighted` (maximize)
+- **Samples:** 1000 (800 train / 200 holdout)
+- **Dataset SHA256 (prefix):** `5b00264637dbfec3`
 
-### Multi-Seed Aggregate Results (Descriptive Statistics)
+### Multi-Seed Aggregate Results
 
-| Condition | Seeds | CV Score (Mean ± Std) | Holdout Score (Mean ± Std) | Holdout [Min, Max] | Mean Runtime |
-|---|---|---|---|---|---|
-| `deterministic` | 3 | -0.6051 ± 0.0103 | **0.5544 ± 0.0249** | [0.5289, 0.5881] | 6.35s |
-| `llm_model_only` | 3 | -0.6077 ± 0.0068 | **0.5556 ± 0.0268** | [0.5285, 0.5921] | 6.29s |
-| `llm_guided` | 3 | -0.6077 ± 0.0068 | **0.5556 ± 0.0268** | [0.5285, 0.5921] | 6.21s |
+| Condition | Seeds | CV Mean ± Std | Holdout Mean ± Std | Holdout [Min, Max] | Mean Runtime |
+|---|---:|---:|---:|---:|---:|
+| `deterministic` | 3 | 0.8376 ± 0.0035 | **0.8148 ± 0.0181** | [0.7937, 0.8379] | 52.12s |
+| `llm_model_only` | 3 | 0.8371 ± 0.0059 | **0.8348 ± 0.0108** | [0.8196, 0.8439] | 45.49s |
+| `llm_guided` | 3 | 0.8371 ± 0.0059 | **0.8348 ± 0.0108** | [0.8196, 0.8439] | 44.38s |
 
-> **Comparison vs Deterministic Baseline:**
-> - Deterministic Mean: **0.5544**
-> - LLM-Guided Mean: **0.5556**
-> - **Direction-Adjusted $\Delta$:** **-0.0012** (Deterministic showed +0.0012 advantage; difference within seed variability)
-> - Raw Difference: `+0.0012`
+### Per-Seed Records
 
-### Per-Seed Execution Records
-
-| Seed | Condition | CV Score | Holdout Score | Selected Winning Pipeline | Wall Time |
-|---|---|---|---|---|---|
-| `42` | `deterministic` | -0.6152 | 0.5461 | `ensemble_weighted` | 6.33s |
-| `123` | `deterministic` | -0.6091 | 0.5289 | `ensemble_weighted` | 7.02s |
-| `456` | `deterministic` | -0.5909 | 0.5881 | `ensemble_weighted` | 5.69s |
-| `42` | `llm_model_only` | -0.6152 | 0.5461 | `ensemble_weighted` | 6.13s |
-| `123` | `llm_model_only` | -0.6092 | 0.5285 | `ensemble_weighted` | 7.08s |
-| `456` | `llm_model_only` | -0.5988 | 0.5921 | `ensemble_weighted` | 5.65s |
-| `42` | `llm_guided` | -0.6152 | 0.5461 | `ensemble_weighted` | 6.07s |
-| `123` | `llm_guided` | -0.6092 | 0.5285 | `ensemble_weighted` | 6.92s |
-| `456` | `llm_guided` | -0.5988 | 0.5921 | `ensemble_weighted` | 5.62s |
-
-### Pipeline Behavior & Registry Validation Analysis
-
-- **Candidate Models Proposed:** `gradient_boosting_reg, random_forest_reg, ridge`
-- **Candidate Models Validated:** `gradient_boosting_reg, random_forest_reg, ridge`
-- **Feature Operations Proposed:** 0 (None)
-- **Feature Operations Accepted:** 0
-- **Feature Operations Rejected:** 0
-- **Fallback Rate:** 0% (0 of 6 runs)
+| Seed | Condition | CV Score | Holdout Score | Winning Pipeline | Runtime | Provider |
+|---:|---|---:|---:|---|---:|---|
+| 42 | `deterministic` | 0.8423 | 0.7937 | `ensemble_soft_voting` | 57.39s | Fallback (Deterministic) |
+| 42 | `llm_model_only` | 0.8442 | 0.8196 | `ensemble_soft_voting` | 40.68s | Google Gemini |
+| 42 | `llm_guided` | 0.8442 | 0.8196 | `ensemble_soft_voting` | 43.33s | Google Gemini |
+| 123 | `deterministic` | 0.8363 | 0.8379 | `ensemble_stacking` | 47.81s | Fallback (Deterministic) |
+| 123 | `llm_model_only` | 0.8374 | 0.8439 | `ensemble_soft_voting` | 47.48s | Google Gemini |
+| 123 | `llm_guided` | 0.8374 | 0.8439 | `ensemble_soft_voting` | 46.63s | Google Gemini |
+| 456 | `deterministic` | 0.8342 | 0.8127 | `ensemble_soft_voting` | 51.16s | Fallback (Deterministic) |
+| 456 | `llm_model_only` | 0.8298 | 0.8408 | `ensemble_stacking` | 48.31s | Google Gemini |
+| 456 | `llm_guided` | 0.8298 | 0.8408 | `ensemble_stacking` | 43.19s | Google Gemini |
 
 ---
 
-## 3. Scientific Integrity & Limitations
+## 3. Dataset: `winequality_red` (classification)
 
-1. **Holdout Isolation Guarantee:** At no point did the LLM, feature engineering, Optuna HPO, or ensemble stacking consult holdout test rows. Holdout evaluation was executed exactly once post-selection.
-2. **Safety & Zero Arbitrary Code:** The LLM functioned strictly as a structured decision layer constrained by `ModelRegistry` and `OPERATION_REGISTRY`. No dynamically generated Python code was executed.
-3. **Claim Boundary:** This research makes descriptive multi-seed comparisons. It does not claim general superiority or statistical significance without larger sample sizes.
+- **Primary Metric:** `f1_weighted` (maximize)
+- **Samples:** 1000 (800 train / 200 holdout)
+- **Dataset SHA256 (prefix):** `4a402cf041b025d4`
 
----
-*Report automatically generated from measured benchmark records by AutoML-Lens.*
+### Multi-Seed Aggregate Results
+
+| Condition | Seeds | CV Mean ± Std | Holdout Mean ± Std | Holdout [Min, Max] | Mean Runtime |
+|---|---:|---:|---:|---:|---:|
+| `deterministic` | 3 | 0.6398 ± 0.0096 | **0.6872 ± 0.0064** | [0.6808, 0.6959] | 128.43s |
+| `llm_model_only` | 3 | 0.6379 ± 0.0093 | **0.6917 ± 0.0172** | [0.6751, 0.7154] | 114.28s |
+| `llm_guided` | 3 | 0.6379 ± 0.0093 | **0.6917 ± 0.0172** | [0.6751, 0.7154] | 122.05s |
+
+### Per-Seed Records
+
+| Seed | Condition | CV Score | Holdout Score | Winning Pipeline | Runtime | Provider |
+|---:|---|---:|---:|---|---:|---|
+| 42 | `deterministic` | 0.6265 | 0.6959 | `ensemble_stacking` | 104.02s | Fallback (Deterministic) |
+| 42 | `llm_model_only` | 0.6248 | 0.7154 | `gradient_boosting_clf` | 74.29s | Google Gemini |
+| 42 | `llm_guided` | 0.6248 | 0.7154 | `gradient_boosting_clf` | 101.62s | Google Gemini |
+| 123 | `deterministic` | 0.6440 | 0.6847 | `gradient_boosting_clf` | 138.45s | Fallback (Deterministic) |
+| 123 | `llm_model_only` | 0.6440 | 0.6847 | `gradient_boosting_clf` | 102.34s | Google Gemini |
+| 123 | `llm_guided` | 0.6440 | 0.6847 | `gradient_boosting_clf` | 100.47s | Google Gemini |
+| 456 | `deterministic` | 0.6489 | 0.6808 | `ensemble_stacking` | 142.83s | Fallback (Deterministic) |
+| 456 | `llm_model_only` | 0.6451 | 0.6751 | `ensemble_stacking` | 166.20s | Google Gemini |
+| 456 | `llm_guided` | 0.6451 | 0.6751 | `ensemble_stacking` | 164.06s | Google Gemini |
