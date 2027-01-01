@@ -117,30 +117,27 @@ export default function Profile() {
                 onChange={(e) => setDisplayName(e.target.value)}
               />
             </div>
-            <div className="auth-field">
-              <label>Email verification</label>
-              <div>
-                <span className={`status-pill ${user.email_verified ? 'active' : 'disabled'}`}>
-                  {user.email_verified ? 'Verified' : 'Not verified'}
-                </span>
-                {!user.email_verified && (
-                  <button
-                    type="button"
-                    className="auth-btn-secondary"
-                    style={{ marginLeft: 10 }}
-                    onClick={handleResendVerification}
-                  >
-                    Resend link
-                  </button>
-                )}
+            {(emailConfigured || user.email_verified) && (
+              <div className="auth-field">
+                <label>Email verification</label>
+                <div>
+                  <span className={`status-pill ${user.email_verified ? 'active' : 'disabled'}`}>
+                    {user.email_verified ? 'Verified' : 'Not verified'}
+                  </span>
+                  {emailConfigured && !user.email_verified && (
+                    <button
+                      type="button"
+                      className="auth-btn-secondary"
+                      style={{ marginLeft: 10 }}
+                      onClick={handleResendVerification}
+                    >
+                      Resend link
+                    </button>
+                  )}
+                </div>
+                {verifyMsg && <p className="prose-muted" style={{ fontSize: '0.82rem', marginTop: 4 }}>{verifyMsg}</p>}
               </div>
-              {!emailConfigured && !user.email_verified && (
-                <p className="prose-muted" style={{ fontSize: '0.8rem', marginTop: 4 }}>
-                  Email sending is not configured on this server yet.
-                </p>
-              )}
-              {verifyMsg && <p className="prose-muted" style={{ fontSize: '0.82rem', marginTop: 4 }}>{verifyMsg}</p>}
-            </div>
+            )}
             <button type="submit" className="btn-primary-flat">Save profile</button>
           </form>
         </div>

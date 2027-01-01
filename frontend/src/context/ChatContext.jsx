@@ -17,6 +17,7 @@ export function ChatProvider({ children }) {
   const [loadingList, setLoadingList] = useState(false)
   const [streaming, setStreaming] = useState(false)
   const [providerName, setProviderName] = useState('')
+  const [isFallback, setIsFallback] = useState(false)
   const [useExperimentContext, setUseExperimentContext] = useState(false)
   const [selectedExperimentId, setSelectedExperimentId] = useState('')
   const abortRef = useRef(null)
@@ -62,6 +63,7 @@ export function ChatProvider({ children }) {
       setMessages([])
       setSearchQuery('')
       setProviderName('')
+      setIsFallback(false)
       setSelectedExperimentId('')
       return
     }
@@ -176,6 +178,7 @@ export function ChatProvider({ children }) {
           signal: controller.signal,
           onMeta: (meta) => {
             if (meta.provider) setProviderName(meta.provider)
+            setIsFallback(Boolean(meta.is_fallback))
             if (meta.conversation_id && !resolvedConvId) {
               resolvedConvId = meta.conversation_id
               setActiveId(resolvedConvId)
@@ -273,6 +276,7 @@ export function ChatProvider({ children }) {
       searchQuery,
       streaming,
       providerName,
+      isFallback,
       useExperimentContext,
       setUseExperimentContext,
       selectedExperimentId,
@@ -295,6 +299,7 @@ export function ChatProvider({ children }) {
       searchQuery,
       streaming,
       providerName,
+      isFallback,
       useExperimentContext,
       selectedExperimentId,
       newConversation,

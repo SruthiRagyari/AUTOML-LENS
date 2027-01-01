@@ -614,7 +614,7 @@ export default function Experiment() {
                   <div><span>CV {primaryLabel}</span><strong>{typeof bestCvScore === 'number' ? bestCvScore.toFixed(4) : '—'}</strong></div>
                   <div><span>Type</span><strong>{problemType}</strong></div>
                   <div><span>Models trained</span><strong>{completedModels.length}</strong></div>
-                  <div><span>Top features</span><strong>{expl.top_features?.slice(0, 4).join(', ') || '—'}</strong></div>
+                  <div><span>Top features</span><strong style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{expl.top_features?.slice(0, 4).join(', ') || '—'}</strong></div>
                 </div>
               </section>
 

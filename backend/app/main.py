@@ -121,8 +121,8 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Admin-Token"],
     )
 
     app.include_router(auth_router, prefix="/api")
@@ -155,20 +155,13 @@ def create_app() -> FastAPI:
         safe_name = Path(filename).name
         if safe_name != filename or ".." in filename:
             raise HTTPException(400, "Invalid filename.")
-        rep = (
-            db.query(Report)
-            .filter(Report.owner_id == user.id, Report.file_path.like(f"%{safe_name}"))
-            .first()
-        )
-        if not rep:
-            # Fallback check via owned experiment report_path
-            exp = (
-                db.query(Experiment)
-                .filter(Experiment.owner_id == user.id, Experiment.report_path.like(f"%{safe_name}"))
-                .first()
-            )
-            if not exp:
-                raise HTTPException(404, "Report not found.")
+        reps = db.query(Report).filter(Report.owner_id == user.id).all()
+        matched = any(r.file_path and Path(r.file_path).name == safe_name for r in reps)
+        if not matched:
+            exps = db.query(Experiment).filter(Experiment.owner_id == user.id).all()
+            matched = any(e.report_path and Path(e.report_path).name == safe_name for e in exps)
+        if not matched:
+            raise HTTPException(404, "Report not found.")
         target = (settings.reports_path / safe_name).resolve()
         try:
             target.relative_to(settings.reports_path.resolve())
@@ -194,9 +187,19 @@ def create_app() -> FastAPI:
             if pred.batch_file_path and Path(pred.batch_file_path).name == safe_name:
                 allowed = True
                 break
-            if pred.result_json and safe_name in pred.result_json:
-                allowed = True
-                break
+            if pred.result_json:
+                try:
+                    import json as _json
+                    payload = _json.loads(pred.result_json)
+                    for key in ("output_file", "file_path", "download_url", "csv_path"):
+                        val = payload.get(key) if isinstance(payload, dict) else None
+                        if isinstance(val, str) and Path(val).name == safe_name:
+                            allowed = True
+                            break
+                    if allowed:
+                        break
+                except Exception:
+                    pass
         if not allowed:
             raise HTTPException(404, "Prediction file not found.")
         target = (settings.predictions_path / safe_name).resolve()

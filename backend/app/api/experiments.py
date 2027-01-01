@@ -127,6 +127,35 @@ def _get_llm_manager():
     return llm_manager
 
 
+def _validate_target_column(df: pd.DataFrame, target_column: str, problem_type: Optional[str]) -> None:
+    """Reject unusable target columns early with clear user-facing errors."""
+    if not target_column or target_column not in df.columns:
+        raise HTTPException(400, f"Target column '{target_column}' was not found in the dataset.")
+    non_null = df[target_column].dropna()
+    if len(non_null) < 4:
+        raise HTTPException(400, f"Target column '{target_column}' has too few non-empty values to train a model.")
+    n_unique = int(non_null.nunique())
+    if n_unique < 2:
+        raise HTTPException(
+            400,
+            f"Target column '{target_column}' has only 1 unique value. Choose a column with at least 2 different values.",
+        )
+    if problem_type == "classification":
+        counts = non_null.value_counts()
+        if int(counts.min()) < 2:
+            raise HTTPException(
+                400,
+                f"Every class in '{target_column}' needs at least 2 rows so data can be split for testing.",
+            )
+    elif problem_type == "regression":
+        numeric_vals = pd.to_numeric(non_null, errors="coerce").dropna()
+        if len(numeric_vals) < 4 or int(numeric_vals.nunique()) < 2:
+            raise HTTPException(
+                400,
+                f"Target column '{target_column}' must contain at least 2 different numeric values for regression.",
+            )
+
+
 def _safe_json(text: Optional[str]):
     """Parse a stored JSON column, returning ``None`` instead of raising."""
     if not text:
@@ -345,6 +374,15 @@ async def create_experiment(
     if not ds:
         raise HTTPException(404, "Dataset not found")
 
+    if req.target_column:
+        try:
+            _df_check = load_dataframe(ds.file_path)
+            _validate_target_column(_df_check, req.target_column, req.problem_type)
+        except HTTPException:
+            raise
+        except Exception as _exc:
+            logger.warning("Target pre-check skipped for dataset %s: %s", ds.id, type(_exc).__name__)
+
     exp = Experiment(
         owner_id=user.id,
         dataset_id=req.dataset_id,
@@ -407,14 +445,20 @@ def _resolve_bench_file(rel_path: str) -> Optional[Path]:
 @router.get("/benchmarks/summary")
 async def get_benchmarks_summary():
     """Retrieve the aggregated multi-seed benchmark results and research evaluation."""
-    summary_path = _resolve_bench_file("benchmarks/results/benchmark_summary.json")
+    summary_path = (
+        _resolve_bench_file("benchmarks/results/benchmark_summary_foldsafe.json")
+        or _resolve_bench_file("benchmarks/results/benchmark_summary.json")
+    )
     if summary_path and summary_path.exists():
         try:
             with open(summary_path, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
             logger.warning(f"Error reading benchmark summary: {e}")
-    results_path = _resolve_bench_file("benchmarks/results/benchmark_results.json")
+    results_path = (
+        _resolve_bench_file("benchmarks/results/benchmark_results_foldsafe.json")
+        or _resolve_bench_file("benchmarks/results/benchmark_results.json")
+    )
     if results_path and results_path.exists():
         try:
             from app.services.benchmarker import aggregate_benchmark_records
@@ -808,6 +852,7 @@ async def _execute_training(
         )
         rejected_ops.extend(late_rejections)
 
+        _validate_target_column(df, exp.target_column, exp.problem_type)
         y = df[exp.target_column].copy()
 
         # Encode target if needed
@@ -1664,6 +1709,9 @@ def _enrich_models(models: list[dict], exp: Experiment) -> list[dict]:
 
 @router.get("/{exp_id}/models")
 async def get_models(exp_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    exp = db.query(Experiment).filter(Experiment.id == exp_id, Experiment.owner_id == user.id).first()
+    if not exp:
+        raise HTTPException(404, "Experiment not found")
     runs = db.query(TrainingRun).filter(TrainingRun.experiment_id == exp_id).all()
     return [
         {
@@ -1921,7 +1969,8 @@ async def batch_predict(
             }
             _experiment_cache[exp_id] = cache
         except Exception as _e:
-            raise HTTPException(400, f"Model restore failed: {str(_e)}")
+            logger.warning("Model restore failed for experiment %s: %s", exp_id, type(_e).__name__)
+            raise HTTPException(400, "Could not load the saved model. Please re-run training.")
 
     limit_label = (
         f"{settings.MAX_DATASET_SIZE_MB // 1024} GB"
@@ -1948,8 +1997,9 @@ async def batch_predict(
         temp_path.unlink(missing_ok=True)
         raise
     except Exception as e:
+        logger.warning("Batch upload failed for experiment %s: %s", exp_id, type(e).__name__)
         temp_path.unlink(missing_ok=True)
-        raise HTTPException(400, f"Failed to upload batch file: {str(e)}")
+        raise HTTPException(400, "Failed to upload batch file. Please try again.")
 
     # Same contract as single prediction: a batch file must carry the columns the
     # model consumes; missing ones are reported instead of being imputed away.
@@ -1958,7 +2008,8 @@ async def batch_predict(
     try:
         file_columns = set(load_dataframe(temp_path, nrows=0).columns)
     except Exception as e:
-        raise HTTPException(400, f"Cannot read batch file: {str(e)}")
+        logger.warning("Batch file parse failed for experiment %s: %s", exp_id, type(e).__name__)
+        raise HTTPException(400, "Could not read this batch file as a valid CSV or Excel spreadsheet.")
     missing_columns = [c for c in required_columns if c not in file_columns]
     if missing_columns:
         message = ("Prediction input validation failed: batch file is missing required "

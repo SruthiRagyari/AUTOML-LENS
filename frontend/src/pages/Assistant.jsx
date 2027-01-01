@@ -30,6 +30,7 @@ export default function Assistant() {
     activeId,
     streaming,
     providerName,
+    isFallback,
     selectedExperimentId,
     setSelectedExperimentId,
     useExperimentContext,
@@ -269,7 +270,11 @@ export default function Assistant() {
             </button>
             <div>
               <h1 className="chatgpt-title">{activeConversation?.title || 'Assistant'}</h1>
-              {providerName && <span className="chatgpt-provider">{providerName}</span>}
+              {providerName && (
+                <span className="chatgpt-provider">
+                  {isFallback ? `${providerName} — using fallback (no live AI connected)` : providerName}
+                </span>
+              )}
             </div>
           </div>
 

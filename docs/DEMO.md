@@ -85,7 +85,7 @@ Every step of the demo flow was called directly against
 | Create | `POST /experiments` | ok | ok |
 | Analyze | `POST /experiments/{id}/analyze` | ok | ok |
 | Train | `POST /experiments/{id}/train?fast_demo=true` | completed, 3 models | completed, 3 models |
-| Results | `GET /experiments/{id}/results` | best `HistGradientBoosting`, score 0.8818, metric `f1_weighted` | best `HistGradientBoosting`, score 0.6619, metric `f1_weighted` |
+| Results | `GET /experiments/{id}/results` | best `HistGradientBoosting`, CV F1 `0.9375` / Holdout F1 `0.7984` (fold-safe seed 42) | best `HistGradientBoosting`, CV F1 `0.6417` / Holdout F1 `0.6619` (fold-safe seed 42) |
 | Input schema | `GET /experiments/{id}/input-schema` | 11 fields | 11 fields |
 | Predict | `POST /experiments/{id}/predict` | prediction 1, confidence 0.9779 | prediction 5, confidence 0.9823 |
 | Report | `GET /experiments/{id}/report` | `/reports/report_4.html` | `/reports/report_5.html` |

@@ -23,7 +23,7 @@ function extractError(err) {
 }
 
 export function Login() {
-  const { login } = useAuth()
+  const { login, emailConfigured } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -80,7 +80,7 @@ export function Login() {
           </button>
         </form>
         <div className="auth-footer-links">
-          <Link to="/forgot-password">Forgot password?</Link>
+          {emailConfigured && <Link to="/forgot-password">Forgot password?</Link>}
           <span>New here? <Link to="/register">Create an account</Link></span>
         </div>
       </div>
@@ -215,34 +215,37 @@ export function ForgotPassword() {
     <AuthShell>
       <div className="auth-card">
         <h1 className="auth-title">Forgot password</h1>
-        <p className="auth-subtitle">Enter your email and we will send a reset link if email is configured.</p>
-        {!emailConfigured && (
+        {!emailConfigured ? (
           <div className="auth-alert info">
-            Email sending is not configured on this server yet. Contact the site administrator for help resetting your password.
+            Password reset by email is currently unavailable on this server. Contact the site administrator for help.
           </div>
+        ) : (
+          <>
+            <p className="auth-subtitle">Enter your email and we will send you a password reset link.</p>
+            {error && <div className="auth-alert error" role="alert">{error}</div>}
+            {status && (
+              <div className={`auth-alert ${status.email_sent ? 'success' : 'info'}`} role="status">
+                {status.message}
+              </div>
+            )}
+            <form onSubmit={handleSubmit} className="auth-form">
+              <div className="auth-field">
+                <label htmlFor="fp-email">Email</label>
+                <input
+                  id="fp-email"
+                  className="auth-input"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="auth-btn" disabled={busy}>
+                {busy ? 'Sending...' : 'Send reset link'}
+              </button>
+            </form>
+          </>
         )}
-        {error && <div className="auth-alert error" role="alert">{error}</div>}
-        {status && (
-          <div className={`auth-alert ${status.email_sent ? 'success' : 'info'}`} role="status">
-            {status.message}
-          </div>
-        )}
-        <form onSubmit={handleSubmit} className="auth-form">
-          <div className="auth-field">
-            <label htmlFor="fp-email">Email</label>
-            <input
-              id="fp-email"
-              className="auth-input"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="auth-btn" disabled={busy}>
-            {busy ? 'Sending...' : 'Send reset link'}
-          </button>
-        </form>
         <div className="auth-footer-links">
           <Link to="/login">Back to sign in</Link>
         </div>

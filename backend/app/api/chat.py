@@ -299,6 +299,8 @@ async def chat(
 
     history = _clean_history(req.history, req.message)
     experiment_context = _build_experiment_context(req.experiment_id, user, db)
+    if req.experiment_id and experiment_context is None:
+        raise HTTPException(404, "Experiment not found.")
     context_mode = "project" if experiment_context and req.context_mode == "project" else "general"
 
     try:

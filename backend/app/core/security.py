@@ -89,6 +89,7 @@ def validate_path_safety(path: Path, allowed_root: Path) -> bool:
     try:
         resolved = path.resolve()
         allowed = allowed_root.resolve()
-        return str(resolved).startswith(str(allowed))
+        resolved.relative_to(allowed)
+        return True
     except (OSError, ValueError):
         return False

@@ -22,6 +22,7 @@ export default function FloatingAssistant() {
     activeConversation,
     messages,
     streaming,
+    isFallback,
     useExperimentContext,
     setUseExperimentContext,
     selectedExperimentId,
@@ -130,6 +131,12 @@ export default function FloatingAssistant() {
               </button>
             </div>
           </div>
+
+          {isFallback && (
+            <div className="floating-context-bar" role="status">
+              <span>Using rule-based fallback (live AI unavailable)</span>
+            </div>
+          )}
 
           {effectiveExpId && (
             <label className="floating-context-bar">

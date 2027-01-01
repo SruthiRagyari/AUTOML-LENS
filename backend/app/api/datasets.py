@@ -94,8 +94,9 @@ async def upload_dataset(
     try:
         df = load_dataframe(file_path)
     except Exception as e:
+        logger.warning("Dataset parse failed for user %s: %s", user.id, type(e).__name__)
         file_path.unlink(missing_ok=True)
-        raise HTTPException(400, f"Failed to parse file: {str(e)}")
+        raise HTTPException(400, "Could not read this file as a valid CSV or Excel spreadsheet.")
 
     problem = _unusable_structure(df)
     if problem:
