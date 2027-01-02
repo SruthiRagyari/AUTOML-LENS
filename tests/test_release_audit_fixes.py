@@ -147,3 +147,65 @@ def test_benchmarks_summary_serves_foldsafe_results():
         wine = (data.get("datasets") or {}).get("winequality_red") or {}
         # Fold-safe benchmark runs winequality_red as classification (f1_weighted), not old RMSE
         assert wine.get("primary_metric") == "f1_weighted"
+
+
+def test_predict_does_not_guess_meaning_for_numeric_classes(tmp_path):
+    from app import main as main_mod
+    from app.core import database as db_mod
+    from app.core.config import settings
+
+    old_db = settings.DATABASE_URL
+    old_storage = settings.STORAGE_PATH
+    settings.DATABASE_URL = f"sqlite:///{(tmp_path / 'pred_lbl.db').as_posix()}"
+    settings.STORAGE_PATH = str(tmp_path / "storage")
+    os.makedirs(settings.STORAGE_PATH, exist_ok=True)
+    db_mod._engine = None
+    db_mod._SessionLocal = None
+
+    try:
+        with TestClient(main_mod.app) as client:
+            _register(client, "lbl@example.com")
+
+            # Numeric 0/1 target with NO text label meanings in dataset
+            num_csv = "Age,Spend,Churn\n" + "\n".join(
+                f"{20 + i},{100 + i * 5},{0 if i % 2 == 0 else 1}" for i in range(40)
+            )
+            r_up = client.post("/api/datasets/upload", files={"file": ("num.csv", num_csv.encode(), "text/csv")})
+            assert r_up.status_code == 200
+            r_exp = client.post("/api/experiments", json={
+                "name": "NumCls", "dataset_id": r_up.json()["id"],
+                "target_column": "Churn", "problem_type": "classification",
+            })
+            assert r_exp.status_code == 200
+            eid = r_exp.json()["id"]
+            assert client.post(f"/api/experiments/{eid}/train?fast_demo=true&wait=true").status_code == 200
+            rp = client.post(f"/api/experiments/{eid}/predict", json={"Age": 30, "Spend": 150})
+            assert rp.status_code == 200, rp.text
+            body = rp.json()
+            assert body["prediction_label_known"] is False
+            assert body["prediction_display"].startswith("Predicted class:")
+            assert "no churn" not in body["target_column_explanation"].lower()
+
+            # Text target ("Stay"/"Leave") directly present in dataset
+            txt_csv = "Age,Spend,Churn\n" + "\n".join(
+                f"{20 + i},{100 + i * 5},{'Stay' if i % 2 == 0 else 'Leave'}" for i in range(40)
+            )
+            r_up2 = client.post("/api/datasets/upload", files={"file": ("txt.csv", txt_csv.encode(), "text/csv")})
+            assert r_up2.status_code == 200
+            r_exp2 = client.post("/api/experiments", json={
+                "name": "TxtCls", "dataset_id": r_up2.json()["id"],
+                "target_column": "Churn", "problem_type": "classification",
+            })
+            assert r_exp2.status_code == 200
+            eid2 = r_exp2.json()["id"]
+            assert client.post(f"/api/experiments/{eid2}/train?fast_demo=true&wait=true").status_code == 200
+            rp2 = client.post(f"/api/experiments/{eid2}/predict", json={"Age": 30, "Spend": 150})
+            assert rp2.status_code == 200, rp2.text
+            body2 = rp2.json()
+            assert body2["prediction_label_known"] is True
+            assert body2["prediction"] in ("Stay", "Leave")
+    finally:
+        settings.DATABASE_URL = old_db
+        settings.STORAGE_PATH = old_storage
+        db_mod._engine = None
+        db_mod._SessionLocal = None

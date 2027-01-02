@@ -523,6 +523,10 @@ export default function Experiment() {
                 {overfitWarning && (
                   <div className="results-warning-box" role="note">
                     <strong>Possible overfitting warning:</strong> The practice score ({bestCvScore.toFixed(4)}) is noticeably higher than the hidden test score ({bestHoldoutScore.toFixed(4)}). That means the model may have memorized patterns instead of generalizing.
+                    <br />
+                    <span>
+                      <strong>Why was {winnerDisplayName} still chosen?</strong> We always pick the winner using the fair practice score (cross-validation), never the hidden test score. Changing the winner based on the test score would make the final check unfair and misleading.
+                    </span>
                   </div>
                 )}
               </div>
@@ -703,12 +707,21 @@ export default function Experiment() {
                     {predResult && (
                       <div className="predict-plain-card" role="status" aria-live="polite">
                         <div className="predict-plain-label">
-                          Predicted {exp?.target_column}
+                          Target column: {exp?.target_column}
                         </div>
-                        <div className="predict-plain-answer">{String(predResult.prediction)}</div>
+                        <div className="predict-plain-answer">
+                          {predResult.prediction_display
+                            ? predResult.prediction_display
+                            : problemType === 'classification'
+                            ? `Predicted class: ${String(predResult.prediction)}`
+                            : String(predResult.prediction)}
+                        </div>
                         <p className="predict-plain-sub">
-                          Based on the values you entered, our best model ({winnerDisplayName}) predicts{' '}
-                          <strong>{String(predResult.prediction)}</strong>.
+                          {predResult.target_column_explanation
+                            ? predResult.target_column_explanation
+                            : problemType === 'classification'
+                            ? `'${exp?.target_column}' is the category column this model predicts. Because the file does not define text meanings for this value, we show the exact label returned by ${winnerDisplayName}.`
+                            : `Based on the values you entered, ${winnerDisplayName} predicts ${String(predResult.prediction)} for ${exp?.target_column}.`}
                         </p>
                         {predResult.probabilities && (
                           <div className="predict-probs" style={{ marginTop: 12 }}>

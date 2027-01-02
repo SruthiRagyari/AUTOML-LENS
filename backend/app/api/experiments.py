@@ -1891,10 +1891,39 @@ async def predict(
     if "error" in result:
         raise HTTPException(400, result["error"])
 
-    # Map label back if needed
+    # Map label back if needed — only report human-readable meaning when known from the dataset
+    raw_pred_val = result.get("prediction")
     if cache.get("label_map") and "prediction" in result:
-        pred_val = result["prediction"]
-        result["prediction"] = cache["label_map"].get(pred_val, pred_val)
+        result["prediction"] = cache["label_map"].get(raw_pred_val, raw_pred_val)
+        result["prediction_raw_class"] = raw_pred_val
+        result["prediction_label_known"] = True
+        result["prediction_display"] = (
+            f"{result['prediction']} (class {raw_pred_val})"
+            if str(result["prediction"]) != str(raw_pred_val)
+            else str(result["prediction"])
+        )
+        result["target_column_explanation"] = (
+            f"The '{exp.target_column}' column stores these category labels directly in your dataset."
+        )
+    elif exp.problem_type == "classification" and "prediction" in result:
+        pv = result["prediction"]
+        is_text_label = isinstance(pv, str) and not pv.strip().lstrip("-").isdigit()
+        result["prediction_label_known"] = bool(is_text_label)
+        if is_text_label:
+            result["prediction_display"] = str(pv)
+            result["target_column_explanation"] = (
+                f"The '{exp.target_column}' column stores these category labels directly in your dataset."
+            )
+        else:
+            result["prediction_display"] = f"Predicted class: {pv}"
+            result["target_column_explanation"] = (
+                f"'{exp.target_column}' is the category column you asked the model to predict. "
+                "Your file uses numeric class codes without text descriptions, so we show the exact "
+                "predicted number without guessing its meaning."
+            )
+    elif "prediction" in result:
+        result["prediction_label_known"] = True
+        result["prediction_display"] = str(result["prediction"])
 
     result["model_name"] = exp.best_model_name
 
