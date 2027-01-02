@@ -14,6 +14,7 @@ from app.core.database import Dataset, Experiment, User, get_db
 from app.core.security import generate_safe_filename, validate_file_extension
 from app.core.storage import delete_file_safe
 from app.services.profiler import DatasetProfiler
+from app.services.sample_datasets import build_sample_dataframe, list_sample_catalog
 from app.services.suitability import assess_suitability
 from app.utils.file_utils import load_dataframe
 
@@ -155,6 +156,98 @@ async def list_datasets(
         }
         for ds in datasets
     ]
+
+
+@router.get("/samples")
+async def get_sample_datasets():
+    """Return metadata for built-in scikit-learn sample datasets."""
+    return {"samples": list_sample_catalog()}
+
+
+@router.post("/samples/{sample_key}/use")
+async def use_sample_dataset(
+    sample_key: str,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Add a private, idempotent copy of a built-in sample dataset to the user's account."""
+    try:
+        meta, df = build_sample_dataframe(sample_key)
+    except KeyError:
+        raise HTTPException(404, "Sample dataset not found.")
+
+    existing = (
+        db.query(Dataset)
+        .filter(Dataset.owner_id == user.id, Dataset.original_filename == meta["filename"])
+        .first()
+    )
+    if existing:
+        return {
+            "id": existing.id,
+            "already_existed": True,
+            "suggested_target": meta["target_column"],
+            "suggested_problem_type": meta["problem_type"],
+            "dataset": {
+                "id": existing.id,
+                "filename": existing.filename,
+                "original_filename": existing.original_filename,
+                "rows": existing.rows,
+                "columns": existing.columns,
+                "file_size": existing.file_size,
+                "uploaded_at": str(existing.uploaded_at),
+                "has_profile": existing.profile_json is not None,
+            },
+        }
+
+    safe_name = generate_safe_filename(meta["filename"])
+    file_path = settings.datasets_path / safe_name
+    df.to_csv(file_path, index=False)
+    total_size = int(file_path.stat().st_size)
+
+    try:
+        check_storage_quota(db, user, total_size)
+    except HTTPException:
+        file_path.unlink(missing_ok=True)
+        raise
+
+    profiler = DatasetProfiler()
+    profile = profiler.profile(df)
+    profile["suggested_target"] = meta["target_column"]
+    profile["suggested_problem_type"] = meta["problem_type"]
+    _with_column_names(profile)
+
+    ds = Dataset(
+        owner_id=user.id,
+        filename=safe_name,
+        original_filename=meta["filename"],
+        file_path=str(file_path),
+        file_size=total_size,
+        rows=len(df),
+        columns=len(df.columns),
+        profile_json=json.dumps(profile, default=str),
+    )
+    db.add(ds)
+    usage = get_or_create_usage(db, user.id)
+    usage.upload_bytes += total_size
+    db.commit()
+    db.refresh(ds)
+
+    return {
+        "id": ds.id,
+        "already_existed": False,
+        "suggested_target": meta["target_column"],
+        "suggested_problem_type": meta["problem_type"],
+        "dataset": {
+            "id": ds.id,
+            "filename": ds.filename,
+            "original_filename": ds.original_filename,
+            "rows": ds.rows,
+            "columns": ds.columns,
+            "file_size": ds.file_size,
+            "uploaded_at": str(ds.uploaded_at),
+            "has_profile": True,
+        },
+    }
 
 
 @router.get("/{dataset_id}")

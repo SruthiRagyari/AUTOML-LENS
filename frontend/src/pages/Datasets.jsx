@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fi'
 import { api } from '../services/api'
 import LoadingSpinner from '../components/Common/LoadingSpinner'
+import SampleDatasetsSection from '../components/Common/SampleDatasetsSection'
 
 export default function Datasets() {
   const [datasets, setDatasets] = useState([])
@@ -174,6 +175,8 @@ export default function Datasets() {
           </div>
         )}
       </div>
+
+      <SampleDatasetsSection />
 
       {/* Dataset Table / Catalog */}
       <div className="netflix-card">
