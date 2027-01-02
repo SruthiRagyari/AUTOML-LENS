@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api } from '../services/api'
 import { FiDownload, FiRefreshCw } from 'react-icons/fi'
 import ModelComparison from '../components/Charts/ModelComparison'
@@ -8,6 +8,7 @@ import ConfusionMatrix from '../components/Charts/ConfusionMatrix'
 import StatusBadge from '../components/Common/StatusBadge'
 import LoadingSpinner from '../components/Common/LoadingSpinner'
 import TrainingProgressPanel from '../components/Common/TrainingProgressPanel'
+import InfoTooltip from '../components/Common/InfoTooltip'
 import { ModelFusionSection } from '../components/Experiment/ModelFusionSection'
 import { MultiSeedBenchmarkSection } from '../components/Experiment/MultiSeedBenchmarkSection'
 import { PipelinePlanSection } from '../components/Experiment/PipelinePlanSection'
@@ -320,6 +321,40 @@ export default function Experiment() {
   const hasTextColumns = (prepSummary.text_columns?.length || 0) > 0 || (profile?.column_type_summary?.text || 0) > 0
   const droppedCols = prepSummary.dropped_columns || []
 
+  const isLowerBetter = ['rmse', 'mae', 'mse', 'mape'].includes(primaryKey)
+  const metricTooltipText =
+    primaryKey === 'f1_weighted'
+      ? 'Balances precision and recall from 0 to 1. Closer to 1 is better.'
+      : primaryKey === 'accuracy'
+      ? 'Share of test rows predicted correctly from 0 to 1. Closer to 1 is better.'
+      : primaryKey === 'r2'
+      ? 'Shows how well the model explains the numbers. Closer to 1 is better.'
+      : isLowerBetter
+      ? 'Average prediction error. Closer to 0 is better.'
+      : 'Measures how well the model predicts unseen data.'
+
+  const qualitySentence = (() => {
+    if (typeof bestHoldoutScore !== 'number') return 'Final test score is not available yet.'
+    if (problemType === 'classification') {
+      if (bestHoldoutScore >= 0.85) return 'Strong result on the hidden test group.'
+      if (bestHoldoutScore >= 0.70) return 'Good starting result on the hidden test group.'
+      return 'Modest result — adding more rows or clearer columns may help.'
+    }
+    if (primaryKey === 'r2') {
+      if (bestHoldoutScore >= 0.8) return 'Strong fit on the hidden test group.'
+      if (bestHoldoutScore >= 0.5) return 'Moderate fit on the hidden test group.'
+      return 'Weak fit — the numbers may be noisy or need stronger columns.'
+    }
+    return `Average error on the hidden test group is ${Math.abs(bestHoldoutScore).toFixed(4)} (${primaryLabel}).`
+  })()
+
+  const smallDataWarning = typeof profile?.rows === 'number' && profile.rows > 0 && profile.rows < 150
+  const overfitGap =
+    !isLowerBetter && typeof bestCvScore === 'number' && typeof bestHoldoutScore === 'number'
+      ? bestCvScore - bestHoldoutScore
+      : null
+  const overfitWarning = overfitGap !== null && overfitGap > 0.08
+
   const isCompleted = exp?.status === 'completed'
   const isFailed = exp?.status === 'failed'
   const notStarted = !isCompleted && !isActiveRun && !isFailed
@@ -335,7 +370,10 @@ export default function Experiment() {
 
       <div className="page-header">
         <div>
-          <h1>{exp?.name || 'Experiment'}</h1>
+          <div className="page-lead-row">
+            <h1>{exp?.name || 'Experiment'}</h1>
+            <Link to="/help#results" className="how-this-works-link">How this works</Link>
+          </div>
           <p className="exp-subtitle">
             Target: <strong>{exp?.target_column}</strong>
             {' · '}
@@ -408,49 +446,105 @@ export default function Experiment() {
 
           {activeTab === 'results' && (
             <div className="exp-tab-panel">
-              <div className="exp-hero-stats">
-                <div className="exp-stat-card">
-                  <span className="exp-stat-label">{isEnsembleWinner ? 'Best model (ensemble)' : 'Best model'}</span>
-                  <strong className="exp-stat-value">{winnerDisplayName}</strong>
+              {/* 1. Best model in one plain sentence */}
+              <div className="results-headline-card">
+                <div className="results-headline-eyebrow">
+                  {isEnsembleWinner ? '1. Best model (combined team of models)' : '1. Best model'}
                 </div>
-                <div className="exp-stat-card">
-                  <span className="exp-stat-label">Test {primaryLabel}</span>
-                  <strong className="exp-stat-value">
-                    {typeof bestHoldoutScore === 'number' ? bestHoldoutScore.toFixed(4) : '—'}
-                  </strong>
-                </div>
-                <div className="exp-stat-card">
-                  <span className="exp-stat-label">CV {primaryLabel}</span>
-                  <strong className="exp-stat-value">
-                    {typeof bestCvScore === 'number' ? bestCvScore.toFixed(4) : '—'}
-                  </strong>
-                </div>
+                <h2 className="results-headline-winner">{winnerDisplayName}</h2>
+                <p className="results-headline-plain">
+                  {winnerDisplayName} did best at predicting <strong>{exp?.target_column}</strong> using fair repeated practice checks
+                  {typeof bestCvScore === 'number' ? ` (${primaryLabel} ${bestCvScore.toFixed(4)})` : ''}.
+                </p>
               </div>
 
-              {cvDiffersFromTest && (
-                <p className="exp-cv-note">
-                  Winner was chosen by cross-validation ({winnerDisplayName} CV {bestCvScore != null ? bestCvScore.toFixed(4) : '—'}).
-                  {' '}{highestHoldout.display_name} scored higher on the test split ({highestHoldout.holdout_primary?.toFixed(4)}).
+              {/* 2. How good it is + honest warnings */}
+              <div className="results-quality-card">
+                <div className="results-headline-eyebrow">
+                  2. How good is it?
+                  <InfoTooltip
+                    label={`Explain ${primaryLabel}`}
+                    title={primaryLabel}
+                    text={metricTooltipText}
+                  />
+                </div>
+                <div className="results-quality-score">
+                  {typeof bestHoldoutScore === 'number' ? `${primaryLabel} ${bestHoldoutScore.toFixed(4)}` : '—'}
+                </div>
+                <p className="results-headline-plain">
+                  {qualitySentence}
+                  {typeof bestCvScore === 'number' ? (
+                    <>
+                      {' '}Practice check score (CV
+                      <InfoTooltip
+                        label="What is CV?"
+                        title="Cross-validation (CV)"
+                        text="Average score across repeated splits of your training data. We pick the winner using this fair score — never the hidden test group."
+                        example="3 checks means your training rows were split and scored 3 times."
+                      />
+                      ): <strong>{bestCvScore.toFixed(4)}</strong>.
+                    </>
+                  ) : null}
                 </p>
-              )}
 
+                {smallDataWarning && (
+                  <div className="results-warning-box" role="note">
+                    <strong>Small dataset warning:</strong> This file only has {profile.rows} rows. With small data, scores can jump around — try adding more examples before trusting predictions for important decisions.
+                  </div>
+                )}
+
+                {overfitWarning && (
+                  <div className="results-warning-box" role="note">
+                    <strong>Possible overfitting warning:</strong> The practice score ({bestCvScore.toFixed(4)}) is noticeably higher than the hidden test score ({bestHoldoutScore.toFixed(4)}). That means the model may have memorized patterns instead of generalizing.
+                  </div>
+                )}
+              </div>
+
+              {/* 3. One simple comparison chart + selection reason */}
               {comparisonData.length > 0 && (
                 <section className="exp-section">
-                  <h2>Model comparison</h2>
+                  <h2>3. How the models compared</h2>
+                  <p className="exp-cv-note" style={{ marginTop: 0, marginBottom: 12 }}>
+                    {cvDiffersFromTest
+                      ? `${winnerDisplayName} was picked because it scored highest during fair cross-validation checks (CV ${bestCvScore != null ? bestCvScore.toFixed(4) : '—'}). ${highestHoldout.display_name} scored slightly higher on the final test split (${highestHoldout.holdout_primary?.toFixed(4)}), which is never used to pick the winner.`
+                      : `${winnerDisplayName} is highlighted because it scored highest during fair cross-validation checks.`}
+                  </p>
                   <div className="chart-container">
                     <ModelComparison models={comparisonData} metric={primaryLabel} winnerName={winnerDisplayName} />
                   </div>
                 </section>
               )}
 
+              {/* 4. Which columns mattered most (only if really computed) */}
               {expl.feature_importance?.length > 0 && (
                 <section className="exp-section">
-                  <h2>Important features</h2>
+                  <h2>4. Which columns mattered most</h2>
+                  <p className="muted-copy" style={{ marginTop: 0 }}>
+                    These columns had the biggest effect on {winnerDisplayName}&rsquo;s predictions.
+                  </p>
                   <div className="chart-container">
                     <FeatureImportance features={expl.feature_importance} method={expl.method_used} />
                   </div>
                 </section>
               )}
+
+              {/* 5. Clear next-step buttons */}
+              <div className="results-cta-row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setActiveTab('predict')}
+                >
+                  Make a prediction
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setActiveTab('report')}
+                >
+                  Download report
+                </button>
+              </div>
 
               {/* Advanced details: ONLY All model scores and Confusion matrix */}
               <details className="advanced-details">
