@@ -98,6 +98,7 @@ export default function Experiment() {
   const [progress, setProgress] = useState(null)
   const [inputSchema, setInputSchema] = useState([])
   const [predInputs, setPredInputs] = useState({})
+  const [predErrors, setPredErrors] = useState({})
   const [predResult, setPredResult] = useState(null)
   const [batchFile, setBatchFile] = useState(null)
   const [batchResult, setBatchResult] = useState(null)
@@ -227,7 +228,33 @@ export default function Experiment() {
     }
   }
 
+  const fillExampleInputs = () => {
+    const next = {}
+    for (const field of inputSchema) {
+      const val = field.typical_value ?? field.options?.[0] ?? field.sample_values?.[0] ?? ''
+      next[field.name] = val === null || val === undefined ? '' : String(val)
+    }
+    setPredInputs(next)
+    setPredErrors({})
+    setError('')
+  }
+
   const runPredict = async () => {
+    const fieldErrs = {}
+    for (const field of inputSchema) {
+      const raw = predInputs[field.name]
+      if (raw === undefined || raw === null || String(raw).trim() === '') {
+        fieldErrs[field.name] = 'Please enter a value.'
+      } else if (field.type === 'number' && Number.isNaN(Number(raw))) {
+        fieldErrs[field.name] = 'Please enter a valid number.'
+      }
+    }
+    if (Object.keys(fieldErrs).length > 0) {
+      setPredErrors(fieldErrs)
+      setError('Please fill in the highlighted fields below (or click "Fill example").')
+      return
+    }
+    setPredErrors({})
     setActionLoading(true)
     setError('')
     setPredResult(null)
@@ -235,7 +262,7 @@ export default function Experiment() {
       const r = await api.predict(id, predInputs)
       setPredResult(r.data)
     } catch (e) {
-      setError(e.response?.data?.detail || 'Prediction failed.')
+      setError(e.response?.data?.detail || 'Prediction failed. Check your values and try again.')
     } finally {
       setActionLoading(false)
     }
@@ -601,24 +628,69 @@ export default function Experiment() {
           {activeTab === 'predict' && (
             <div className="exp-tab-panel">
               <section className="exp-section">
-                <h2>Single prediction</h2>
+                <div className="page-lead-row" style={{ marginBottom: 8 }}>
+                  <h2 style={{ margin: 0 }}>Try one prediction</h2>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={fillExampleInputs}
+                    disabled={inputSchema.length === 0}
+                  >
+                    Fill example
+                  </button>
+                </div>
+                <p className="muted-copy" style={{ marginTop: 0, marginBottom: 14 }}>
+                  Enter values below to predict <strong>{exp?.target_column}</strong>. ID columns and the answer column are left out automatically.
+                </p>
                 {inputSchema.length === 0 ? (
                   <p className="muted-copy">Input fields are not ready yet. Try refreshing the page.</p>
                 ) : (
                   <>
                     <div className="predict-grid">
-                      {inputSchema.map((field) => (
-                        <div key={field.name} className="form-group">
-                          <label className="form-label">{field.name}</label>
-                          <input
-                            className="form-input"
-                            type={['number', 'numeric'].includes(field.type) ? 'number' : 'text'}
-                            placeholder={field.sample_values?.[0] ?? ''}
-                            value={predInputs[field.name] ?? ''}
-                            onChange={(e) => setPredInputs({ ...predInputs, [field.name]: e.target.value })}
-                          />
-                        </div>
-                      ))}
+                      {inputSchema.map((field) => {
+                        const isSelect = field.type === 'select' && Array.isArray(field.options) && field.options.length > 0
+                        const isNum = field.type === 'number' || field.type === 'numeric'
+                        const hintVal = field.typical_value ?? field.sample_values?.[0]
+                        const fieldErr = predErrors[field.name]
+                        return (
+                          <div key={field.name} className="form-group">
+                            <label className="form-label" htmlFor={`pred-${field.name}`}>{field.name}</label>
+                            {isSelect ? (
+                              <select
+                                id={`pred-${field.name}`}
+                                className="form-input"
+                                value={predInputs[field.name] ?? ''}
+                                onChange={(e) => {
+                                  setPredInputs({ ...predInputs, [field.name]: e.target.value })
+                                  if (predErrors[field.name]) setPredErrors({ ...predErrors, [field.name]: '' })
+                                }}
+                              >
+                                <option value="">Choose {field.name}</option>
+                                {field.options.map((opt) => (
+                                  <option key={opt} value={opt}>{opt}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                id={`pred-${field.name}`}
+                                className="form-input"
+                                type={isNum ? 'number' : 'text'}
+                                step={isNum ? 'any' : undefined}
+                                placeholder={hintVal !== undefined && hintVal !== null ? String(hintVal) : ''}
+                                value={predInputs[field.name] ?? ''}
+                                onChange={(e) => {
+                                  setPredInputs({ ...predInputs, [field.name]: e.target.value })
+                                  if (predErrors[field.name]) setPredErrors({ ...predErrors, [field.name]: '' })
+                                }}
+                              />
+                            )}
+                            {hintVal !== undefined && hintVal !== null && (
+                              <span className="predict-hint">Typical value: {String(hintVal)}</span>
+                            )}
+                            {fieldErr && <span className="predict-field-error" role="alert">{fieldErr}</span>}
+                          </div>
+                        )
+                      })}
                     </div>
                     <button
                       type="button"
@@ -626,14 +698,20 @@ export default function Experiment() {
                       onClick={runPredict}
                       disabled={actionLoading}
                     >
-                      {actionLoading ? 'Predicting...' : 'Predict'}
+                      {actionLoading ? 'Predicting...' : 'Make prediction'}
                     </button>
                     {predResult && (
-                      <div className="predict-result">
-                        <span className="exp-stat-label">Prediction</span>
-                        <div className="predict-result-value">{String(predResult.prediction)}</div>
+                      <div className="predict-plain-card" role="status" aria-live="polite">
+                        <div className="predict-plain-label">
+                          Predicted {exp?.target_column}
+                        </div>
+                        <div className="predict-plain-answer">{String(predResult.prediction)}</div>
+                        <p className="predict-plain-sub">
+                          Based on the values you entered, our best model ({winnerDisplayName}) predicts{' '}
+                          <strong>{String(predResult.prediction)}</strong>.
+                        </p>
                         {predResult.probabilities && (
-                          <div className="predict-probs">
+                          <div className="predict-probs" style={{ marginTop: 12 }}>
                             {Object.entries(predResult.probabilities).map(([k, v]) => (
                               <span key={k}>{k}: {(v * 100).toFixed(1)}%</span>
                             ))}

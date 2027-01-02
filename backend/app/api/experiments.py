@@ -259,11 +259,27 @@ def _build_input_schema(exp: Experiment, ds: Dataset, db: Session) -> list:
                 ]
             except Exception:
                 sample_values = []
+        options = []
+        typical_value = sample_values[0] if sample_values else None
+        if df_orig is not None and name in df_orig.columns:
+            try:
+                series_clean = df_orig[name].dropna()
+                if len(series_clean) > 0:
+                    if inferred in ("categorical", "boolean") and int(series_clean.nunique()) <= 30:
+                        options = [str(v) for v in sorted(series_clean.unique().tolist(), key=lambda x: str(x))]
+                        typical_value = str(series_clean.mode().iloc[0])
+                    elif inferred == "numerical":
+                        typical_value = round(float(pd.to_numeric(series_clean, errors="coerce").median()), 4)
+            except Exception:
+                pass
         fields.append({
             "name": name,
-            "type": field_type,
+            "type": "select" if options else field_type,
+            "inferred_type": inferred,
             "required": True,
             "sample_values": sample_values,
+            "options": options,
+            "typical_value": typical_value,
         })
     return fields
 
