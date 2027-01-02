@@ -648,7 +648,7 @@ export default function Experiment() {
                   <>
                     <div className="predict-grid">
                       {inputSchema.map((field) => {
-                        const isSelect = field.type === 'select' && Array.isArray(field.options) && field.options.length > 0
+                        const isSelect = Array.isArray(field.options) && field.options.length > 0
                         const isNum = field.type === 'number' || field.type === 'numeric'
                         const hintVal = field.typical_value ?? field.sample_values?.[0]
                         const fieldErr = predErrors[field.name]

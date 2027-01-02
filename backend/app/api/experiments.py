@@ -274,7 +274,7 @@ def _build_input_schema(exp: Experiment, ds: Dataset, db: Session) -> list:
                 pass
         fields.append({
             "name": name,
-            "type": "select" if options else field_type,
+            "type": field_type,
             "inferred_type": inferred,
             "required": True,
             "sample_values": sample_values,

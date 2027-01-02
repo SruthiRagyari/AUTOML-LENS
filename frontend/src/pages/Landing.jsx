@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { FiX } from 'react-icons/fi'
 import { api } from '../services/api'
 import Navbar from '../components/Layout/Navbar'
+import FirstTimeTour from '../components/Common/FirstTimeTour'
 import ScrollRow, {
   DatasetTile,
   ExperimentTile,
@@ -391,6 +392,7 @@ export default function Landing() {
 
   return (
     <div className="browse-page">
+      <FirstTimeTour />
       <Navbar overlay />
 
       {loading ? (

@@ -461,6 +461,9 @@
 
 /* Skippable first-time tour bar */
 .tour-banner {
+  position: relative;
+  z-index: 45;
+  margin-top: 64px;
   background: #1f1718;
   border-bottom: 1px solid #4a2326;
   padding: 12px 20px;
