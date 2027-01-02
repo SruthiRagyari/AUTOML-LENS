@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useMatch } from 'react-router-dom'
+import { Link, useMatch } from 'react-router-dom'
 import {
   FiCheck,
   FiCopy,
@@ -78,11 +78,28 @@ export default function Assistant() {
   }, [routeExpId, setSelectedExperimentId])
 
 
+  const prevActiveIdRef = useRef(activeId)
+
   useEffect(() => {
-    if (stickToBottomRef.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth' })
+    const el = messagesContainerRef.current
+    if (!el) return
+    const switchedChat = prevActiveIdRef.current !== activeId
+    prevActiveIdRef.current = activeId
+
+    if (messages.length === 0) {
+      el.scrollTop = 0
+      stickToBottomRef.current = true
+      return
     }
-  }, [messages, streaming])
+    if (switchedChat) {
+      stickToBottomRef.current = true
+      el.scrollTop = el.scrollHeight
+      return
+    }
+    if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [activeId, messages, streaming])
 
   const handleScroll = () => {
     const el = messagesContainerRef.current
@@ -269,7 +286,10 @@ export default function Assistant() {
               <FiMenu />
             </button>
             <div>
-              <h1 className="chatgpt-title">{activeConversation?.title || 'Assistant'}</h1>
+              <div className="page-lead-row">
+                <h1 className="chatgpt-title">{activeConversation?.title || 'Assistant'}</h1>
+                <Link to="/help#assistant" className="how-this-works-link">How this works</Link>
+              </div>
               {providerName && (
                 <span className="chatgpt-provider">
                   {isFallback ? `${providerName} — using fallback (no live AI connected)` : providerName}

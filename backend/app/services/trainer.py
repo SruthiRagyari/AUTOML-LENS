@@ -364,7 +364,12 @@ class TrainingManager:
                 result.status = "COMPLETED"
                 n_finished += 1
                 if progress is not None:
-                    progress.model_finished(mdef.name, MODEL_COMPLETED)
+                    _valid_cv = [v for v in (result.cv_scores or []) if isinstance(v, (int, float)) and math.isfinite(v)]
+                    _cv_mean = (sum(_valid_cv) / len(_valid_cv)) if _valid_cv else None
+                    progress.model_finished(
+                        mdef.name, MODEL_COMPLETED,
+                        score=_cv_mean, metric=self.metric_spec.scoring,
+                    )
                 _legacy(mdef.display_name, "COMPLETED")
 
             except Exception as e:

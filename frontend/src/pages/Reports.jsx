@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import React, { useState, useEffect } from 'react'
 import {
   FiFileText,
@@ -45,7 +46,7 @@ export default function Reports() {
   return (
     <div className="page-container">
       <div className="netflix-hero-banner" style={{ padding: '40px 36px', marginBottom: '32px' }}>
-        <h1 className="hero-title" style={{ fontSize: '36px' }}>Reports & Benchmarks</h1>
+        <div className="page-lead-row"><h1 className="hero-title" style={{ fontSize: '36px' }}>Reports & Benchmarks</h1><Link to="/help#predict" className="how-this-works-link">How this works</Link></div>
         <p className="hero-desc" style={{ fontSize: '16px', maxWidth: '650px' }}>
           Explore the standalone multi-seed benchmark report comparing deterministic
           AutoML with LLM-guided structured pipeline planning.

@@ -1,16 +1,21 @@
 import React from 'react'
-import { Link, Outlet } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import FloatingAssistant from '../Common/FloatingAssistant'
+import FirstTimeTour from '../Common/FirstTimeTour'
 
 export default function Layout() {
+  const location = useLocation()
+  const isAssistant = location.pathname === '/assistant'
   return (
-    <div className="app-container">
+    <div className={`app-container ${isAssistant ? 'is-assistant-route' : ''}`}>
       <Navbar />
-      <main className="main-viewport">
+      <FirstTimeTour />
+      <main className={`main-viewport ${isAssistant ? 'is-assistant-route' : ''}`}>
         <Outlet />
       </main>
       <FloatingAssistant />
+      {!isAssistant && (
       <footer className="netflix-footer">
         <div className="footer-content">
           <div className="footer-left">
@@ -27,6 +32,7 @@ export default function Layout() {
           </div>
         </div>
       </footer>
+      )}
     </div>
   )
 }

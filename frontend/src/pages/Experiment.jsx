@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api } from '../services/api'
 import { FiDownload, FiRefreshCw } from 'react-icons/fi'
 import ModelComparison from '../components/Charts/ModelComparison'
@@ -8,6 +8,7 @@ import ConfusionMatrix from '../components/Charts/ConfusionMatrix'
 import StatusBadge from '../components/Common/StatusBadge'
 import LoadingSpinner from '../components/Common/LoadingSpinner'
 import TrainingProgressPanel from '../components/Common/TrainingProgressPanel'
+import InfoTooltip from '../components/Common/InfoTooltip'
 import { ModelFusionSection } from '../components/Experiment/ModelFusionSection'
 import { MultiSeedBenchmarkSection } from '../components/Experiment/MultiSeedBenchmarkSection'
 import { PipelinePlanSection } from '../components/Experiment/PipelinePlanSection'
@@ -97,6 +98,7 @@ export default function Experiment() {
   const [progress, setProgress] = useState(null)
   const [inputSchema, setInputSchema] = useState([])
   const [predInputs, setPredInputs] = useState({})
+  const [predErrors, setPredErrors] = useState({})
   const [predResult, setPredResult] = useState(null)
   const [batchFile, setBatchFile] = useState(null)
   const [batchResult, setBatchResult] = useState(null)
@@ -226,7 +228,33 @@ export default function Experiment() {
     }
   }
 
+  const fillExampleInputs = () => {
+    const next = {}
+    for (const field of inputSchema) {
+      const val = field.typical_value ?? field.options?.[0] ?? field.sample_values?.[0] ?? ''
+      next[field.name] = val === null || val === undefined ? '' : String(val)
+    }
+    setPredInputs(next)
+    setPredErrors({})
+    setError('')
+  }
+
   const runPredict = async () => {
+    const fieldErrs = {}
+    for (const field of inputSchema) {
+      const raw = predInputs[field.name]
+      if (raw === undefined || raw === null || String(raw).trim() === '') {
+        fieldErrs[field.name] = 'Please enter a value.'
+      } else if (field.type === 'number' && Number.isNaN(Number(raw))) {
+        fieldErrs[field.name] = 'Please enter a valid number.'
+      }
+    }
+    if (Object.keys(fieldErrs).length > 0) {
+      setPredErrors(fieldErrs)
+      setError('Please fill in the highlighted fields below (or click "Fill example").')
+      return
+    }
+    setPredErrors({})
     setActionLoading(true)
     setError('')
     setPredResult(null)
@@ -234,7 +262,7 @@ export default function Experiment() {
       const r = await api.predict(id, predInputs)
       setPredResult(r.data)
     } catch (e) {
-      setError(e.response?.data?.detail || 'Prediction failed.')
+      setError(e.response?.data?.detail || 'Prediction failed. Check your values and try again.')
     } finally {
       setActionLoading(false)
     }
@@ -320,6 +348,40 @@ export default function Experiment() {
   const hasTextColumns = (prepSummary.text_columns?.length || 0) > 0 || (profile?.column_type_summary?.text || 0) > 0
   const droppedCols = prepSummary.dropped_columns || []
 
+  const isLowerBetter = ['rmse', 'mae', 'mse', 'mape'].includes(primaryKey)
+  const metricTooltipText =
+    primaryKey === 'f1_weighted'
+      ? 'Balances precision and recall from 0 to 1. Closer to 1 is better.'
+      : primaryKey === 'accuracy'
+      ? 'Share of test rows predicted correctly from 0 to 1. Closer to 1 is better.'
+      : primaryKey === 'r2'
+      ? 'Shows how well the model explains the numbers. Closer to 1 is better.'
+      : isLowerBetter
+      ? 'Average prediction error. Closer to 0 is better.'
+      : 'Measures how well the model predicts unseen data.'
+
+  const qualitySentence = (() => {
+    if (typeof bestHoldoutScore !== 'number') return 'Final test score is not available yet.'
+    if (problemType === 'classification') {
+      if (bestHoldoutScore >= 0.85) return 'Strong result on the hidden test group.'
+      if (bestHoldoutScore >= 0.70) return 'Good starting result on the hidden test group.'
+      return 'Modest result — adding more rows or clearer columns may help.'
+    }
+    if (primaryKey === 'r2') {
+      if (bestHoldoutScore >= 0.8) return 'Strong fit on the hidden test group.'
+      if (bestHoldoutScore >= 0.5) return 'Moderate fit on the hidden test group.'
+      return 'Weak fit — the numbers may be noisy or need stronger columns.'
+    }
+    return `Average error on the hidden test group is ${Math.abs(bestHoldoutScore).toFixed(4)} (${primaryLabel}).`
+  })()
+
+  const smallDataWarning = typeof profile?.rows === 'number' && profile.rows > 0 && profile.rows < 150
+  const overfitGap =
+    !isLowerBetter && typeof bestCvScore === 'number' && typeof bestHoldoutScore === 'number'
+      ? bestCvScore - bestHoldoutScore
+      : null
+  const overfitWarning = overfitGap !== null && overfitGap > 0.08
+
   const isCompleted = exp?.status === 'completed'
   const isFailed = exp?.status === 'failed'
   const notStarted = !isCompleted && !isActiveRun && !isFailed
@@ -335,7 +397,10 @@ export default function Experiment() {
 
       <div className="page-header">
         <div>
-          <h1>{exp?.name || 'Experiment'}</h1>
+          <div className="page-lead-row">
+            <h1>{exp?.name || 'Experiment'}</h1>
+            <Link to="/help#results" className="how-this-works-link">How this works</Link>
+          </div>
           <p className="exp-subtitle">
             Target: <strong>{exp?.target_column}</strong>
             {' · '}
@@ -408,49 +473,109 @@ export default function Experiment() {
 
           {activeTab === 'results' && (
             <div className="exp-tab-panel">
-              <div className="exp-hero-stats">
-                <div className="exp-stat-card">
-                  <span className="exp-stat-label">{isEnsembleWinner ? 'Best model (ensemble)' : 'Best model'}</span>
-                  <strong className="exp-stat-value">{winnerDisplayName}</strong>
+              {/* 1. Best model in one plain sentence */}
+              <div className="results-headline-card">
+                <div className="results-headline-eyebrow">
+                  {isEnsembleWinner ? '1. Best model (combined team of models)' : '1. Best model'}
                 </div>
-                <div className="exp-stat-card">
-                  <span className="exp-stat-label">Test {primaryLabel}</span>
-                  <strong className="exp-stat-value">
-                    {typeof bestHoldoutScore === 'number' ? bestHoldoutScore.toFixed(4) : '—'}
-                  </strong>
-                </div>
-                <div className="exp-stat-card">
-                  <span className="exp-stat-label">CV {primaryLabel}</span>
-                  <strong className="exp-stat-value">
-                    {typeof bestCvScore === 'number' ? bestCvScore.toFixed(4) : '—'}
-                  </strong>
-                </div>
+                <h2 className="results-headline-winner">{winnerDisplayName}</h2>
+                <p className="results-headline-plain">
+                  {winnerDisplayName} did best at predicting <strong>{exp?.target_column}</strong> using fair repeated practice checks
+                  {typeof bestCvScore === 'number' ? ` (${primaryLabel} ${bestCvScore.toFixed(4)})` : ''}.
+                </p>
               </div>
 
-              {cvDiffersFromTest && (
-                <p className="exp-cv-note">
-                  Winner was chosen by cross-validation ({winnerDisplayName} CV {bestCvScore != null ? bestCvScore.toFixed(4) : '—'}).
-                  {' '}{highestHoldout.display_name} scored higher on the test split ({highestHoldout.holdout_primary?.toFixed(4)}).
+              {/* 2. How good it is + honest warnings */}
+              <div className="results-quality-card">
+                <div className="results-headline-eyebrow">
+                  2. How good is it?
+                  <InfoTooltip
+                    label={`Explain ${primaryLabel}`}
+                    title={primaryLabel}
+                    text={metricTooltipText}
+                  />
+                </div>
+                <div className="results-quality-score">
+                  {typeof bestHoldoutScore === 'number' ? `${primaryLabel} ${bestHoldoutScore.toFixed(4)}` : '—'}
+                </div>
+                <p className="results-headline-plain">
+                  {qualitySentence}
+                  {typeof bestCvScore === 'number' ? (
+                    <>
+                      {' '}Practice check score (CV
+                      <InfoTooltip
+                        label="What is CV?"
+                        title="Cross-validation (CV)"
+                        text="Average score across repeated splits of your training data. We pick the winner using this fair score — never the hidden test group."
+                        example="3 checks means your training rows were split and scored 3 times."
+                      />
+                      ): <strong>{bestCvScore.toFixed(4)}</strong>.
+                    </>
+                  ) : null}
                 </p>
-              )}
 
+                {smallDataWarning && (
+                  <div className="results-warning-box" role="note">
+                    <strong>Small dataset warning:</strong> This file only has {profile.rows} rows. With small data, scores can jump around — try adding more examples before trusting predictions for important decisions.
+                  </div>
+                )}
+
+                {overfitWarning && (
+                  <div className="results-warning-box" role="note">
+                    <strong>Possible overfitting warning:</strong> The practice score ({bestCvScore.toFixed(4)}) is noticeably higher than the hidden test score ({bestHoldoutScore.toFixed(4)}). That means the model may have memorized patterns instead of generalizing.
+                    <br />
+                    <span>
+                      <strong>Why was {winnerDisplayName} still chosen?</strong> We always pick the winner using the fair practice score (cross-validation), never the hidden test score. Changing the winner based on the test score would make the final check unfair and misleading.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. One simple comparison chart + selection reason */}
               {comparisonData.length > 0 && (
                 <section className="exp-section">
-                  <h2>Model comparison</h2>
+                  <h2>3. How the models compared</h2>
+                  <p className="exp-cv-note" style={{ marginTop: 0, marginBottom: 12 }}>
+                    {cvDiffersFromTest
+                      ? `${winnerDisplayName} was picked because it scored highest during fair cross-validation checks (CV ${bestCvScore != null ? bestCvScore.toFixed(4) : '—'}). ${highestHoldout.display_name} scored slightly higher on the final test split (${highestHoldout.holdout_primary?.toFixed(4)}), which is never used to pick the winner.`
+                      : `${winnerDisplayName} is highlighted because it scored highest during fair cross-validation checks.`}
+                  </p>
                   <div className="chart-container">
                     <ModelComparison models={comparisonData} metric={primaryLabel} winnerName={winnerDisplayName} />
                   </div>
                 </section>
               )}
 
+              {/* 4. Which columns mattered most (only if really computed) */}
               {expl.feature_importance?.length > 0 && (
                 <section className="exp-section">
-                  <h2>Important features</h2>
+                  <h2>4. Which columns mattered most</h2>
+                  <p className="muted-copy" style={{ marginTop: 0 }}>
+                    These columns had the biggest effect on {winnerDisplayName}&rsquo;s predictions.
+                  </p>
                   <div className="chart-container">
                     <FeatureImportance features={expl.feature_importance} method={expl.method_used} />
                   </div>
                 </section>
               )}
+
+              {/* 5. Clear next-step buttons */}
+              <div className="results-cta-row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setActiveTab('predict')}
+                >
+                  Make a prediction
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setActiveTab('report')}
+                >
+                  Download report
+                </button>
+              </div>
 
               {/* Advanced details: ONLY All model scores and Confusion matrix */}
               <details className="advanced-details">
@@ -507,24 +632,69 @@ export default function Experiment() {
           {activeTab === 'predict' && (
             <div className="exp-tab-panel">
               <section className="exp-section">
-                <h2>Single prediction</h2>
+                <div className="page-lead-row" style={{ marginBottom: 8 }}>
+                  <h2 style={{ margin: 0 }}>Try one prediction</h2>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={fillExampleInputs}
+                    disabled={inputSchema.length === 0}
+                  >
+                    Fill example
+                  </button>
+                </div>
+                <p className="muted-copy" style={{ marginTop: 0, marginBottom: 14 }}>
+                  Enter values below to predict <strong>{exp?.target_column}</strong>. ID columns and the answer column are left out automatically.
+                </p>
                 {inputSchema.length === 0 ? (
                   <p className="muted-copy">Input fields are not ready yet. Try refreshing the page.</p>
                 ) : (
                   <>
                     <div className="predict-grid">
-                      {inputSchema.map((field) => (
-                        <div key={field.name} className="form-group">
-                          <label className="form-label">{field.name}</label>
-                          <input
-                            className="form-input"
-                            type={['number', 'numeric'].includes(field.type) ? 'number' : 'text'}
-                            placeholder={field.sample_values?.[0] ?? ''}
-                            value={predInputs[field.name] ?? ''}
-                            onChange={(e) => setPredInputs({ ...predInputs, [field.name]: e.target.value })}
-                          />
-                        </div>
-                      ))}
+                      {inputSchema.map((field) => {
+                        const isSelect = Array.isArray(field.options) && field.options.length > 0
+                        const isNum = field.type === 'number' || field.type === 'numeric'
+                        const hintVal = field.typical_value ?? field.sample_values?.[0]
+                        const fieldErr = predErrors[field.name]
+                        return (
+                          <div key={field.name} className="form-group">
+                            <label className="form-label" htmlFor={`pred-${field.name}`}>{field.name}</label>
+                            {isSelect ? (
+                              <select
+                                id={`pred-${field.name}`}
+                                className="form-input"
+                                value={predInputs[field.name] ?? ''}
+                                onChange={(e) => {
+                                  setPredInputs({ ...predInputs, [field.name]: e.target.value })
+                                  if (predErrors[field.name]) setPredErrors({ ...predErrors, [field.name]: '' })
+                                }}
+                              >
+                                <option value="">Choose {field.name}</option>
+                                {field.options.map((opt) => (
+                                  <option key={opt} value={opt}>{opt}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                id={`pred-${field.name}`}
+                                className="form-input"
+                                type={isNum ? 'number' : 'text'}
+                                step={isNum ? 'any' : undefined}
+                                placeholder={hintVal !== undefined && hintVal !== null ? String(hintVal) : ''}
+                                value={predInputs[field.name] ?? ''}
+                                onChange={(e) => {
+                                  setPredInputs({ ...predInputs, [field.name]: e.target.value })
+                                  if (predErrors[field.name]) setPredErrors({ ...predErrors, [field.name]: '' })
+                                }}
+                              />
+                            )}
+                            {hintVal !== undefined && hintVal !== null && (
+                              <span className="predict-hint">Typical value: {String(hintVal)}</span>
+                            )}
+                            {fieldErr && <span className="predict-field-error" role="alert">{fieldErr}</span>}
+                          </div>
+                        )
+                      })}
                     </div>
                     <button
                       type="button"
@@ -532,14 +702,29 @@ export default function Experiment() {
                       onClick={runPredict}
                       disabled={actionLoading}
                     >
-                      {actionLoading ? 'Predicting...' : 'Predict'}
+                      {actionLoading ? 'Predicting...' : 'Make prediction'}
                     </button>
                     {predResult && (
-                      <div className="predict-result">
-                        <span className="exp-stat-label">Prediction</span>
-                        <div className="predict-result-value">{String(predResult.prediction)}</div>
+                      <div className="predict-plain-card" role="status" aria-live="polite">
+                        <div className="predict-plain-label">
+                          Target column: {exp?.target_column}
+                        </div>
+                        <div className="predict-plain-answer">
+                          {predResult.prediction_display
+                            ? predResult.prediction_display
+                            : problemType === 'classification'
+                            ? `Predicted class: ${String(predResult.prediction)}`
+                            : String(predResult.prediction)}
+                        </div>
+                        <p className="predict-plain-sub">
+                          {predResult.target_column_explanation
+                            ? predResult.target_column_explanation
+                            : problemType === 'classification'
+                            ? `'${exp?.target_column}' is the category column this model predicts. Because the file does not define text meanings for this value, we show the exact label returned by ${winnerDisplayName}.`
+                            : `Based on the values you entered, ${winnerDisplayName} predicts ${String(predResult.prediction)} for ${exp?.target_column}.`}
+                        </p>
                         {predResult.probabilities && (
-                          <div className="predict-probs">
+                          <div className="predict-probs" style={{ marginTop: 12 }}>
                             {Object.entries(predResult.probabilities).map(([k, v]) => (
                               <span key={k}>{k}: {(v * 100).toFixed(1)}%</span>
                             ))}

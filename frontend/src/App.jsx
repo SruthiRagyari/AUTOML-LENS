@@ -1,5 +1,5 @@
-import React from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import React, { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ChatProvider } from './context/ChatContext'
 import Layout from './components/Layout/Layout'
@@ -20,6 +20,22 @@ import Experiment from './pages/Experiment'
 import History from './pages/History'
 import Methodology from './pages/Methodology'
 import About from './pages/About'
+import Help from './pages/Help'
+
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1))
+      if (target) {
+        target.scrollIntoView({ behavior: 'auto', block: 'start' })
+        return
+      }
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [pathname, hash])
+  return null
+}
 
 function FullPageLoader() {
   return (
@@ -54,6 +70,7 @@ function GuestOnly({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <ChatProvider>
           <Routes>
@@ -80,6 +97,7 @@ export default function App() {
               <Route path="/history" element={<History />} />
               <Route path="/methodology" element={<Methodology />} />
               <Route path="/about" element={<About />} />
+              <Route path="/help" element={<Help />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
             </Route>

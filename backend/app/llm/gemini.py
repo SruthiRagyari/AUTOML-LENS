@@ -8,6 +8,7 @@ from typing import Any, AsyncIterator, Optional
 from app.llm.base import LLMProvider, DatasetAnalysisResult
 from app.services.model_registry import get_model_catalog
 from app.services.pipeline_planner import AutoMLPipelinePlan, PipelinePlanValidator
+from app.services.weather import fetch_weather_for_query
 
 logger = logging.getLogger(__name__)
 
@@ -15,9 +16,9 @@ GENERAL_SYSTEM_INSTRUCTION = (
     "You are a helpful, friendly, general-purpose AI assistant. "
     "Answer questions on any normal topic - everyday life, weather, news, science, math, "
     "writing, learning, coding, data science, and machine learning. "
-    "If you do not have live web search results for a question about recent events, news, prices, "
-    "or live conditions, clearly warn the user that your answer may be outdated because you do not "
-    "have live web search right now. "
+    "For questions about current events or office holders, give your best helpful answer from your training knowledge "
+    "without repeating disclaimers — the app adds a single outdated-answer notice automatically when needed. "
+    "Do not repeat any disclaimer about lacking live web search. "
     "Do NOT mention AutoML-Lens, datasets, or the user's experiments unless experiment context "
     "is explicitly provided below or the user asks about them. "
     "When experiment context IS provided, use only the real numbers and fields from that context "
@@ -34,15 +35,15 @@ LIVE_SEARCH_PATTERN = re.compile(
     r"latest|recent|live|update|updates|"
     r"stock price|share price|sensex|nifty|bitcoin|crypto|exchange rate|"
     r"score|match|who won|election|result|results|"
-    r"price of|gold rate|petrol price|diesel price|release date"
+    r"price of|gold rate|petrol price|diesel price|release date|"
+    r"president|prime minister|chief minister|ceo|governor|mayor|who is the current"
     r")\b",
     re.IGNORECASE,
 )
 
 SEARCH_UNAVAILABLE_NOTE = (
-    "> Live web search is not active on the current Gemini API plan "
-    "(Google Search grounding requires Paid Tier billing). "
-    "I cannot verify real-time facts like today's weather or breaking news.\n\n"
+    "> Note: Live web search is not available right now, so details about recent events "
+    "or current office holders may be outdated.\n\n"
 )
 
 
@@ -384,6 +385,11 @@ Keep it concise (3-5 paragraphs)."""
         if not self.client or not self._types:
             raise RuntimeError("Gemini client not initialized")
 
+        if context_mode != "project":
+            weather_reply = await fetch_weather_for_query(message)
+            if weather_reply:
+                return weather_reply
+
         use_search = self._should_use_search(message, context_mode)
         if use_search:
             try:
@@ -406,9 +412,8 @@ Keep it concise (3-5 paragraphs)."""
                     context_mode,
                     use_search=False,
                     extra_instruction=(
-                        "Live web search is unavailable right now. Do NOT guess or invent current weather, "
-                        "live news, or real-time numbers. Briefly tell the user you cannot fetch live data "
-                        "and point them to a helpful general source (like IMD/weather.com for weather)."
+                        "The app already added ONE notice that details may be outdated. "
+                        "Do NOT add another warning or disclaimer about not having live search."
                     ),
                 )
                 chat_session = self.client.aio.chats.create(**args)
@@ -425,6 +430,12 @@ Keep it concise (3-5 paragraphs)."""
                           **kwargs) -> AsyncIterator[str]:
         if not self.client or not self._types:
             raise RuntimeError("Gemini client not initialized")
+
+        if context_mode != "project":
+            weather_reply = await fetch_weather_for_query(message)
+            if weather_reply:
+                yield weather_reply
+                return
 
         use_search = self._should_use_search(message, context_mode)
         if use_search:
@@ -460,9 +471,8 @@ Keep it concise (3-5 paragraphs)."""
                     context_mode,
                     use_search=False,
                     extra_instruction=(
-                        "Live web search is unavailable right now. Do NOT guess or invent current weather, "
-                        "live news, or real-time numbers. Briefly tell the user you cannot fetch live data "
-                        "and point them to a helpful general source (like IMD/weather.com for weather)."
+                        "The app already added ONE notice that details may be outdated. "
+                        "Do NOT add another warning or disclaimer about not having live search."
                     ),
                 )
                 chat_session = self.client.aio.chats.create(**args)

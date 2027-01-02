@@ -38,6 +38,7 @@ STATUS_FAILED = "failed"
 
 # Stage the runner is currently in. Reported verbatim; never interpolated.
 PHASE_PREPARING = "preparing"       # reading data, splitting, preprocessing
+PHASE_CLEANING = "cleaning"         # preprocessing & feature cleaning
 PHASE_TRAINING = "training"         # baseline fit
 PHASE_OPTIMIZING = "optimizing"     # Optuna study running
 PHASE_REFINING = "refining"         # refit with the best parameters
@@ -66,6 +67,8 @@ class ModelProgress:
     trials_completed: int = 0
     trials_failed: int = 0
     trial_current: Optional[int] = None
+    score: Optional[float] = None
+    metric: Optional[str] = None
     started_at: Optional[float] = None
     finished_at: Optional[float] = None
 
@@ -84,6 +87,8 @@ class ModelProgress:
             "trials_completed": self.trials_completed,
             "trials_failed": self.trials_failed,
             "trial_current": self.trial_current,
+            "score": round(float(self.score), 6) if self.score is not None else None,
+            "metric": self.metric,
             "elapsed_seconds": elapsed,
         }
 
@@ -199,13 +204,19 @@ class TrainingProgress:
                 model.trial_current = None
 
     def model_finished(self, model_name: str, status: str,
-                       error: Optional[str] = None) -> None:
+                       error: Optional[str] = None,
+                       score: Optional[float] = None,
+                       metric: Optional[str] = None) -> None:
         with self._lock:
             model = self.models.get(model_name)
             if model is not None:
                 model.status = status
                 model.phase = None
                 model.error = error
+                if score is not None:
+                    model.score = float(score)
+                if metric is not None:
+                    model.metric = metric
                 model.finished_at = time.time()
                 model.trial_current = None
             if self.current_model == model_name:

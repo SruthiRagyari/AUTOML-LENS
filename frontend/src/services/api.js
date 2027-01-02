@@ -76,6 +76,8 @@ export const api = {
     return API.post('/datasets/upload', fd)
   },
   listDatasets: () => API.get('/datasets'),
+  listSampleDatasets: () => API.get('/datasets/samples'),
+  useSampleDataset: (key) => API.post(`/datasets/samples/${key}/use`),
   getDataset: (id) => API.get(`/datasets/${id}`),
   deleteDataset: (id) => API.delete(`/datasets/${id}`),
   profileDataset: (id) => API.get(`/datasets/${id}/profile`),

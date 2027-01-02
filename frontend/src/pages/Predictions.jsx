@@ -138,7 +138,7 @@ export default function Predictions() {
   return (
     <div className="page-container">
       <div className="netflix-hero-banner" style={{ padding: '40px 36px', marginBottom: '32px' }}>
-        <h1 className="hero-title" style={{ fontSize: '36px' }}>Predictions</h1>
+        <div className="page-lead-row"><h1 className="hero-title" style={{ fontSize: '36px' }}>Predictions</h1><Link to="/help#predict" className="how-this-works-link">How this works</Link></div>
         <p className="hero-desc" style={{ fontSize: '16px', maxWidth: '650px' }}>
           Execute real-time single record inference or batch CSV scoring using any trained and persisted
           AutoML model bundle.

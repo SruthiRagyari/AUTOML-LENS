@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { FiX } from 'react-icons/fi'
 import { api } from '../services/api'
 import Navbar from '../components/Layout/Navbar'
+import FirstTimeTour from '../components/Common/FirstTimeTour'
+import SampleDatasetsSection from '../components/Common/SampleDatasetsSection'
 import ScrollRow, {
   DatasetTile,
   ExperimentTile,
@@ -391,6 +393,7 @@ export default function Landing() {
 
   return (
     <div className="browse-page">
+      <FirstTimeTour />
       <Navbar overlay />
 
       {loading ? (
@@ -408,6 +411,65 @@ export default function Landing() {
         </>
       ) : (
         <>
+          <section className="home-hero-band">
+            <div className="home-hero-inner">
+              <div>
+                <h1 className="home-hero-title">From spreadsheet to prediction</h1>
+                <p className="home-hero-sentence">
+                  Turn any spreadsheet into a tested machine learning model and plain-English predictions without writing code.
+                </p>
+                <div className="billboard-actions">
+                  <a href="#samples" className="btn-primary-flat">
+                    Try a sample
+                  </a>
+                  <Link to="/datasets" className="btn-secondary-flat">
+                    Upload your data
+                  </Link>
+                </div>
+              </div>
+              <div className="home-flow-card" aria-label="How AutoML-Lens works">
+                <ol className="home-flow-strip">
+                  <li className="home-flow-node">1. Data</li>
+                  <li className="home-flow-node">2. Models compete</li>
+                  <li className="home-flow-node">3. Best model</li>
+                  <li className="home-flow-node">4. Predict</li>
+                </ol>
+                <p className="home-flow-caption">
+                  Checked fairly on repeated practice slices before touching the hidden test group.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section className="home-how-section">
+            <h2>How it works</h2>
+            <div className="home-steps-3">
+              <div className="home-step-3-card">
+                <div className="home-step-3-num">Step 1</div>
+                <h3>Pick or upload data</h3>
+                <p>Start with a built-in practice dataset or upload your own CSV/Excel file (up to 50 MB).</p>
+              </div>
+              <div className="home-step-3-card">
+                <div className="home-step-3-num">Step 2</div>
+                <h3>Train and compare fairly</h3>
+                <p>AutoML-Lens cleans your columns, removes ID columns, and watches models compete live.</p>
+              </div>
+              <div className="home-step-3-card">
+                <div className="home-step-3-num">Step 3</div>
+                <h3>Understand and predict</h3>
+                <p>Read the plain-language summary, check warnings, download a report, or try new predictions.</p>
+              </div>
+            </div>
+          </section>
+
+          <SampleDatasetsSection id="samples" title="Try a sample dataset" />
+
+          {featuredExp && (
+            <div className="home-continue-wrap">
+              <h2 className="home-continue-title">Continue where you left off</h2>
+            </div>
+          )}
+
           {featuredExp ? (
             <section className="billboard">
               <div className={`billboard-inner ${featuredResults ? '' : 'is-single'}`}>
@@ -461,27 +523,7 @@ export default function Landing() {
                 {featuredResults && <ModelScoresChart results={featuredResults} />}
               </div>
             </section>
-          ) : (
-            <section className="billboard">
-              <div className="billboard-inner is-single">
-                <div className="billboard-content">
-                  <p className="billboard-eyebrow">Get started</p>
-                  <h1 className="billboard-title">Your private AutoML workspace</h1>
-                  <p className="billboard-desc">
-                    Follow 4 simple steps to train and explain your first model from your own data.
-                  </p>
-                  <div className="billboard-actions">
-                    <Link to="/datasets" className="btn-primary-flat">
-                      Upload dataset
-                    </Link>
-                    <Link to="/assistant" className="btn-secondary-flat">
-                      Open assistant
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </section>
-          )}
+          ) : null}
 
           {error && <div className="browse-error-banner">{error}</div>}
 
@@ -541,33 +583,6 @@ export default function Landing() {
                 />
               )}
             />
-
-            {!hasData && (
-              <section className="page" style={{ paddingTop: 12, paddingBottom: 16 }}>
-                <div className="onboarding-steps">
-                  <div className="onboarding-step">
-                    <div className="onboarding-step-num">STEP 1</div>
-                    <h2 className="onboarding-step-title">Upload dataset</h2>
-                    <p className="onboarding-step-text">Add a CSV or Excel file on the Datasets page.</p>
-                  </div>
-                  <div className="onboarding-step">
-                    <div className="onboarding-step-num">STEP 2</div>
-                    <h2 className="onboarding-step-title">Choose target</h2>
-                    <p className="onboarding-step-text">Pick the column you want to predict and review checks.</p>
-                  </div>
-                  <div className="onboarding-step">
-                    <div className="onboarding-step-num">STEP 3</div>
-                    <h2 className="onboarding-step-title">Train</h2>
-                    <p className="onboarding-step-text">Run models in the background queue and track progress live.</p>
-                  </div>
-                  <div className="onboarding-step">
-                    <div className="onboarding-step-num">STEP 4</div>
-                    <h2 className="onboarding-step-title">Predict</h2>
-                    <p className="onboarding-step-text">Make predictions, export reports, and ask the AI assistant.</p>
-                  </div>
-                </div>
-              </section>
-            )}
 
             {completed.length > 0 && bestModelsRow.length > 0 && (
               <ScrollRow
