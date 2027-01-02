@@ -1,8 +1,33 @@
 /* ChatGPT-style assistant layout */
+.app-container.is-assistant-route {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-viewport.is-assistant-route {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 64px 0 0 0 !important;
+  margin: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-container.is-assistant-route .tour-banner + .main-viewport.is-assistant-route {
+  padding-top: 0 !important;
+}
+
 .chatgpt-shell {
   display: flex;
-  height: calc(100vh - 64px);
-  min-height: 520px;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
   background: #141414;
   color: #f5f5f5;
   position: relative;
@@ -10,6 +35,8 @@
 
 .chatgpt-sidebar {
   width: 260px;
+  min-height: 0;
+  overflow: hidden;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -128,14 +155,18 @@
 }
 
 .chatgpt-main {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: #141414;
 }
 
 .chatgpt-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -194,8 +225,10 @@
 }
 
 .chatgpt-messages {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
 }
 
@@ -317,6 +350,7 @@
 }
 
 .chatgpt-composer {
+  flex-shrink: 0;
   max-width: 960px;
   margin: 0 auto;
   display: flex;

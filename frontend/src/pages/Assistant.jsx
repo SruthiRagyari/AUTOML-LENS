@@ -78,11 +78,28 @@ export default function Assistant() {
   }, [routeExpId, setSelectedExperimentId])
 
 
+  const prevActiveIdRef = useRef(activeId)
+
   useEffect(() => {
-    if (stickToBottomRef.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth' })
+    const el = messagesContainerRef.current
+    if (!el) return
+    const switchedChat = prevActiveIdRef.current !== activeId
+    prevActiveIdRef.current = activeId
+
+    if (messages.length === 0) {
+      el.scrollTop = 0
+      stickToBottomRef.current = true
+      return
     }
-  }, [messages, streaming])
+    if (switchedChat) {
+      stickToBottomRef.current = true
+      el.scrollTop = el.scrollHeight
+      return
+    }
+    if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [activeId, messages, streaming])
 
   const handleScroll = () => {
     const el = messagesContainerRef.current
