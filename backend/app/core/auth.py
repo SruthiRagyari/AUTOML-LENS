@@ -324,8 +324,7 @@ def get_or_create_usage(db: Session, user_id: int) -> UsageRecord:
     if not rec:
         rec = UsageRecord(owner_id=user_id, usage_date=today)
         db.add(rec)
-        db.commit()
-        db.refresh(rec)
+        db.flush()
     return rec
 
 

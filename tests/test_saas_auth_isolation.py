@@ -52,6 +52,8 @@ def saas_env(tmp_path):
     finally:
         for k, v in saved.items():
             setattr(settings, k, v)
+        from app.core import job_queue as jq_mod
+        jq_mod.stop_worker()
         db_mod._engine = None
         db_mod._SessionLocal = None
         exp_mod._experiment_cache.clear()
