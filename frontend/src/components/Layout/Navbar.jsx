@@ -10,6 +10,7 @@ const BASE_LINKS = [
   { to: '/dashboard', label: 'Experiments' },
   { to: '/datasets', label: 'Datasets' },
   { to: '/assistant', label: 'Assistant' },
+  { to: '/help', label: 'Help' },
 ]
 
 export default function Navbar({ overlay = false }) {

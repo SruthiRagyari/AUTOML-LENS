@@ -7,6 +7,7 @@ import './styles/assistant.css'
 import './styles/modal.css'
 import './styles/theme.css'
 import './styles/auth.css'
+import './styles/beginner.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

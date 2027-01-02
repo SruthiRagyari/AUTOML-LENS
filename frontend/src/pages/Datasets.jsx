@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useDropzone } from 'react-dropzone'
 import {
   FiDatabase,
@@ -42,13 +42,13 @@ export default function Datasets() {
     }
   }
 
-  const MAX_DATASET_SIZE_BYTES = 1024 * 1024 * 1024 // 1 GB
+  const MAX_DATASET_SIZE_BYTES = 50 * 1024 * 1024 // 50 MB
 
   const onDrop = async (acceptedFiles, fileRejections) => {
     if (fileRejections && fileRejections.length > 0) {
       const rej = fileRejections[0]
       if (rej.errors?.some((e) => e.code === 'file-too-large')) {
-        setUploadError('Dataset exceeds the maximum allowed size of 1 GB.')
+        setUploadError('This file is bigger than 50 MB. Remove extra rows or save it as a smaller CSV, then try again.')
       } else {
         setUploadError(rej.errors?.[0]?.message || 'File rejected')
       }
@@ -57,14 +57,19 @@ export default function Datasets() {
     if (!acceptedFiles || acceptedFiles.length === 0) return
     const file = acceptedFiles[0]
     if (file.size > MAX_DATASET_SIZE_BYTES) {
-      setUploadError('Dataset exceeds the maximum allowed size of 1 GB.')
+      setUploadError('This file is bigger than 50 MB. Remove extra rows or save it as a smaller CSV, then try again.')
       return
     }
     setUploading(true)
     setUploadError(null)
 
     try {
-      await api.uploadDataset(file)
+      const upRes = await api.uploadDataset(file)
+      const newId = upRes?.data?.id
+      if (newId) {
+        navigate(`/dashboard?new=1&dataset_id=${newId}`)
+        return
+      }
       await loadDatasets()
     } catch (err) {
       setUploadError(err.response?.data?.detail || err.message || 'Upload failed')
@@ -125,10 +130,12 @@ export default function Datasets() {
     <div className="page-container">
       {/* Hero Header */}
       <div className="netflix-hero-banner" style={{ padding: '40px 36px', marginBottom: '32px' }}>
-        <h1 className="hero-title" style={{ fontSize: '36px' }}>Datasets</h1>
+        <div className="page-lead-row">
+          <h1 className="hero-title" style={{ fontSize: '36px' }}>Your data</h1>
+          <Link to="/help#upload" className="how-this-works-link">How this works</Link>
+        </div>
         <p className="hero-desc" style={{ fontSize: '16px', maxWidth: '650px' }}>
-          Upload raw CSV or XLSX tabular data, inspect column distributions, assess ML task suitability,
-          and launch end-to-end reproducible AutoML experiments.
+          Upload a spreadsheet (.csv or .xlsx, up to 50 MB). We will open experiment setup automatically next.
         </p>
       </div>
 
@@ -136,7 +143,7 @@ export default function Datasets() {
       <div className="netflix-card" style={{ marginBottom: '36px' }}>
         <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <FiUploadCloud style={{ color: 'var(--netflix-red)' }} />
-          <span>Upload New Tabular Dataset</span>
+          <span>Upload a spreadsheet</span>
         </h2>
         <div
           {...getRootProps()}
@@ -147,7 +154,7 @@ export default function Datasets() {
           {uploading ? (
             <div>
               <LoadingSpinner />
-              <p style={{ marginTop: '12px', color: 'var(--text-secondary)' }}>Parsing and validating tabular structure...</p>
+              <p style={{ marginTop: '12px', color: 'var(--text-secondary)' }}>Checking your file...</p>
             </div>
           ) : (
             <div>
@@ -155,7 +162,7 @@ export default function Datasets() {
                 {isDragActive ? 'Drop your CSV/XLSX file here...' : 'Drag & drop your CSV or XLSX file here'}
               </p>
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                Supports UTF-8 CSV, Excel spreadsheets up to 1 GB
+                CSV or Excel (.xlsx), up to 50 MB. Put column names in the first row.
               </p>
             </div>
           )}
@@ -171,7 +178,7 @@ export default function Datasets() {
       {/* Dataset Table / Catalog */}
       <div className="netflix-card">
         <div className="netflix-row-header">
-          <h2 className="netflix-row-title">Uploaded Datasets ({datasets.length})</h2>
+          <h2 className="netflix-row-title">Your files ({datasets.length})</h2>
           <button className="btn-netflix-secondary" onClick={loadDatasets} title="Refresh dataset list">
             Refresh
           </button>

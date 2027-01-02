@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useDropzone } from 'react-dropzone'
 import {
   FiPlus,
@@ -20,6 +20,7 @@ import { api } from '../services/api'
 import StatusBadge from '../components/Common/StatusBadge'
 import LoadingSpinner from '../components/Common/LoadingSpinner'
 import SuitabilityReport from '../components/Dashboard/SuitabilityReport'
+import InfoTooltip from '../components/Common/InfoTooltip'
 
 const DEFAULT_METRICS = {
   classification: ['accuracy', 'f1_weighted', 'precision_weighted', 'recall_weighted', 'balanced_accuracy', 'roc_auc'],
@@ -319,7 +320,10 @@ export default function Dashboard() {
       {/* Featured Netflix Hero Banner */}
       {latestCompleted ? (
         <div className="netflix-hero-banner" style={{ marginBottom: '36px' }}>
-          <h1 className="hero-title">{latestCompleted.name || `Experiment #${latestCompleted.id}`}</h1>
+          <div className="page-lead-row">
+            <h1 className="hero-title">{latestCompleted.name || `Experiment #${latestCompleted.id}`}</h1>
+            <Link to="/help#setup" className="how-this-works-link">How this works</Link>
+          </div>
           <p className="hero-desc">
             Evaluated on <strong>{datasetsById[latestCompleted.dataset_id]?.original_filename || 'Tabular Data'}</strong> · Target: <strong>{latestCompleted.target_column}</strong> ({latestCompleted.problem_type})
             {latestCompleted.best_score && ` · Best Score: ${latestCompleted.best_score.toFixed(4)} (${latestCompleted.best_model_name || 'Ensemble'})`}
@@ -341,9 +345,12 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="netflix-hero-banner" style={{ marginBottom: '36px' }}>
-          <h1 className="hero-title">Start Machine Learning</h1>
+          <div className="page-lead-row">
+            <h1 className="hero-title">Experiments</h1>
+            <Link to="/help#setup" className="how-this-works-link">How this works</Link>
+          </div>
           <p className="hero-desc">
-            Upload a CSV, pick a target column, train models, and make predictions.
+            Upload a spreadsheet, choose what you want to predict, and let AutoML-Lens find the best model.
           </p>
           <div className="hero-actions">
             <button
@@ -595,7 +602,7 @@ export default function Dashboard() {
                   <div className="responsive-grid-2">
                     <div>
                       <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                        Experiment Name *
+                        Name your experiment *
                       </label>
                       <input
                         type="text"
@@ -608,7 +615,13 @@ export default function Dashboard() {
 
                     <div>
                       <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                        Target Column *
+                        Column to predict (target) *
+                        <InfoTooltip
+                          label="What is a target column?"
+                          title="Target column"
+                          text="The answer column you want the computer to learn to predict from the other columns."
+                          example="If you want to predict whether a customer leaves, choose Churn."
+                        />
                       </label>
                       <select
                         className="netflix-select"
@@ -627,7 +640,13 @@ export default function Dashboard() {
 
                     <div>
                       <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                        Problem Type
+                        Task type
+                        <InfoTooltip
+                          label="What is task type?"
+                          title="Task type"
+                          text="Choose Categories (yes/no or labels) or Numbers (predicting an amount like price)."
+                          example="Yes/No churn is Classification; predicting house price is Regression."
+                        />
                       </label>
                       <select
                         className="netflix-select"
@@ -637,57 +656,90 @@ export default function Dashboard() {
                           if (uploadedDataset) checkSuitability(uploadedDataset.id, form.target_column, e.target.value)
                         }}
                       >
-                        <option value="auto">Auto-detect</option>
-                        <option value="classification">Classification</option>
-                        <option value="regression">Regression</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                        Mode
-                      </label>
-                      <select
-                        className="netflix-select"
-                        value={form.mode}
-                        onChange={(e) => setForm({ ...form, mode: e.target.value })}
-                      >
-                        <option value="automl">AutoML (Optuna Bayesian HPO)</option>
-                        <option value="llm_assisted">LLM-Guided Pipeline Planning</option>
-                        <option value="baseline">Baseline (Canonical Defaults)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                        CV Folds
-                      </label>
-                      <select
-                        className="netflix-select"
-                        value={form.n_folds}
-                        onChange={(e) => setForm({ ...form, n_folds: e.target.value })}
-                      >
-                        <option value="3">3 Folds (Fast)</option>
-                        <option value="5">5 Folds (Standard)</option>
-                        <option value="10">10 Folds (Rigorous)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
-                        Optuna Trials per Model
-                      </label>
-                      <select
-                        className="netflix-select"
-                        value={form.n_trials}
-                        onChange={(e) => setForm({ ...form, n_trials: e.target.value })}
-                      >
-                        <option value="5">5 Trials (Fast demo)</option>
-                        <option value="10">10 Trials (Balanced)</option>
-                        <option value="20">20 Trials (Thorough)</option>
+                        <option value="auto">Choose automatically</option>
+                        <option value="classification">Classification (category / yes-no)</option>
+                        <option value="regression">Regression (number / amount)</option>
                       </select>
                     </div>
                   </div>
+
+                  {profileData?.suggested_target && (
+                    <div className="suggest-reason-box">
+                      <strong>Why we suggested &ldquo;{profileData.suggested_target}&rdquo;</strong>
+                      {(() => {
+                        const cp = (profileData.column_profiles || []).find((c) => c.name === profileData.suggested_target)
+                        const nUnique = cp?.unique_count
+                        const isCat = (profileData.suggested_problem_type || '') === 'classification'
+                        return (
+                          <span>
+                            {' '}({isCat ? 'Classification' : 'Regression'}):{' '}
+                            {isCat
+                              ? `it has ${nUnique != null ? nUnique : 'a few'} distinct values, which usually means categories like Yes/No or labels.`
+                              : `it contains numeric values with ${nUnique != null ? nUnique : 'many'} different numbers, which usually means predicting an amount.`}{' '}
+                            You can change either choice above anytime.
+                          </span>
+                        )
+                      })()}
+                    </div>
+                  )}
+
+                  <details className="advanced-details" style={{ marginTop: 16 }}>
+                    <summary>Advanced details (optional)</summary>
+                    <div className="advanced-details-body">
+                      <div className="responsive-grid-2">
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
+                            Mode
+                          </label>
+                          <select
+                            className="netflix-select"
+                            value={form.mode}
+                            onChange={(e) => setForm({ ...form, mode: e.target.value })}
+                          >
+                            <option value="automl">Automatic tuning (recommended)</option>
+                            <option value="llm_assisted">AI-guided planning</option>
+                            <option value="baseline">Quick default settings</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
+                            CV Folds
+                            <InfoTooltip
+                              label="What are CV folds?"
+                              title="Cross-validation (CV) folds"
+                              text="Splits your training data into parts so each model is tested fairly multiple times before picking the winner."
+                              example="5 folds means the data is checked 5 different ways."
+                            />
+                          </label>
+                          <select
+                            className="netflix-select"
+                            value={form.n_folds}
+                            onChange={(e) => setForm({ ...form, n_folds: e.target.value })}
+                          >
+                            <option value="3">3 checks (Fast)</option>
+                            <option value="5">5 checks (Balanced)</option>
+                            <option value="10">10 checks (Thorough)</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
+                            Tuning tries per model
+                          </label>
+                          <select
+                            className="netflix-select"
+                            value={form.n_trials}
+                            onChange={(e) => setForm({ ...form, n_trials: e.target.value })}
+                          >
+                            <option value="5">5 tries (Fast)</option>
+                            <option value="10">10 tries (Balanced)</option>
+                            <option value="20">20 tries (Thorough)</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
 
                   <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
                     <button
@@ -702,7 +754,7 @@ export default function Dashboard() {
                       disabled={creating || !form.target_column || (suitability && !suitability.suitable)}
                       className="btn-netflix-primary"
                     >
-                      {creating ? <LoadingSpinner size="sm" /> : <><FiPlay /> Launch Experiment</>}
+                      {creating ? <LoadingSpinner size="sm" /> : <><FiPlay /> Create &amp; continue</>}
                     </button>
                   </div>
                 </form>
