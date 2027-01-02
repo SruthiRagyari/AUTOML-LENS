@@ -529,3 +529,34 @@
   margin: 6px 0 10px;
   padding-left: 20px;
 }
+
+/* Keep long chat titles neatly truncated on 360px mobile screens */
+.chatgpt-header-left {
+  flex: 1 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.chatgpt-header-left > div {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chatgpt-header-left .page-lead-row {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.chatgpt-header-left .chatgpt-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatgpt-header-left .how-this-works-link {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
