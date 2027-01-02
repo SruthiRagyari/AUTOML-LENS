@@ -20,6 +20,7 @@ import Experiment from './pages/Experiment'
 import History from './pages/History'
 import Methodology from './pages/Methodology'
 import About from './pages/About'
+import Help from './pages/Help'
 
 function FullPageLoader() {
   return (
@@ -80,6 +81,7 @@ export default function App() {
               <Route path="/history" element={<History />} />
               <Route path="/methodology" element={<Methodology />} />
               <Route path="/about" element={<About />} />
+              <Route path="/help" element={<Help />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
             </Route>

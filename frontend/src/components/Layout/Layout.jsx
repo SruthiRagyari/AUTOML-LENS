@@ -2,11 +2,13 @@ import React from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import Navbar from './Navbar'
 import FloatingAssistant from '../Common/FloatingAssistant'
+import FirstTimeTour from '../Common/FirstTimeTour'
 
 export default function Layout() {
   return (
     <div className="app-container">
       <Navbar />
+      <FirstTimeTour />
       <main className="main-viewport">
         <Outlet />
       </main>

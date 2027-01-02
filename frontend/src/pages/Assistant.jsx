@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useMatch } from 'react-router-dom'
+import { Link, useMatch } from 'react-router-dom'
 import {
   FiCheck,
   FiCopy,
@@ -269,7 +269,10 @@ export default function Assistant() {
               <FiMenu />
             </button>
             <div>
-              <h1 className="chatgpt-title">{activeConversation?.title || 'Assistant'}</h1>
+              <div className="page-lead-row">
+                <h1 className="chatgpt-title">{activeConversation?.title || 'Assistant'}</h1>
+                <Link to="/help#assistant" className="how-this-works-link">How this works</Link>
+              </div>
               {providerName && (
                 <span className="chatgpt-provider">
                   {isFallback ? `${providerName} — using fallback (no live AI connected)` : providerName}
